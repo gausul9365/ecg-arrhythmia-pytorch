@@ -1,0 +1,13 @@
+
+torch==2.14.1
+numpy==2.2.6
+scipy==1.15.3
+wfdb==4.3.1
+scikit-learn==1.7.2
+pyyaml==6.0.4
+matplotlib==3.10.9
+fastapi==0.162.5
+uvicorn==0.54.0
+streamlit==1.65.0
+pytest==9.2.0
+httpx==0.29.0

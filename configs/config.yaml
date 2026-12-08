@@ -1,0 +1,70 @@
+
+seed: 42
+
+sampling_rate: 360
+window_size: 360
+
+batch_size: 128
+lr: 0.001
+epochs: 30
+
+# Signal preprocessing
+filter_order: 4
+lowcut: 0.5
+highcut: 40.0
+
+# Heartbeat window: 180 samples before + 180 after R-peak
+samples_before: 180
+samples_after: 180
+
+# Patient-disjoint record lists
+ds1_records:
+  - "101"
+  - "106"
+  - "108"
+  - "109"
+  - "112"
+  - "114"
+  - "115"
+  - "116"
+  - "118"
+  - "119"
+  - "122"
+  - "124"
+  - "201"
+  - "203"
+  - "205"
+  - "207"
+  - "208"
+  - "209"
+  - "215"
+  - "220"
+  - "223"
+  - "230"
+
+ds2_records:
+  - "100"
+  - "103"
+  - "105"
+  - "111"
+  - "113"
+  - "117"
+  - "121"
+  - "123"
+  - "200"
+  - "202"
+  - "210"
+  - "212"
+  - "213"
+  - "214"
+  - "219"
+  - "221"
+  - "222"
+  - "228"
+  - "231"
+  - "232"
+  - "233"
+  - "234"
+
+# Approximately 80% Train / 20% Validation from DS1
+validation_size: 0.2
