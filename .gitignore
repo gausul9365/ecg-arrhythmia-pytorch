@@ -13,3 +13,5 @@ __pycache__/
 data/raw/
 data/processed/
 models/
+training t4 ouptut.txt
+gradcam_outputs/
