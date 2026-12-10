@@ -12,3 +12,4 @@ __pycache__/
 # ECG dataset
 data/raw/
 data/processed/
+models/
