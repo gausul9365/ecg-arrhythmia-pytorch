@@ -24,7 +24,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 CHECKPOINT_DIR = PROJECT_ROOT / "models" / "checkpoints"
 CHECKPOINT_PATH = (
-    CHECKPOINT_DIR / "best_resnet1d_inverse_augmented.pt"
+    CHECKPOINT_DIR / "best_resnet1d_sqrt_augmented.pt"
 )
 
 

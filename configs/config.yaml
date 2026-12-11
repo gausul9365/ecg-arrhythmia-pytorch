@@ -77,4 +77,4 @@ early_stopping_patience: 7
 
 
 
-class_weight_strategy: inverse
+class_weight_strategy: sqrt
