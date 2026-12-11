@@ -74,3 +74,7 @@ validation_size: 0.2
 loss: weighted_ce
 focal_gamma: 2.0
 early_stopping_patience: 7
+
+
+
+class_weight_strategy: inverse

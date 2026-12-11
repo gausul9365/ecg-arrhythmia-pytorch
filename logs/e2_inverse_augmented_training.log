@@ -1,0 +1,205 @@
+=======================================================
+ECG ARRHYTHMIA RESNET1D TRAINING
+=======================================================
+Device: cuda
+Class weight strategy: inverse
+Loss function: weighted_ce
+Class weights: [0.22068984806537628, 10.866575241088867, 3.0784449577331543, 19.36513328552246, 3998.900146484375]
+
+Starting training...
+
+
+Epoch [1/30]
+Learning Rate: 0.0010000
+Train Loss: 0.6220
+Validation Loss: 2.0151
+Validation Accuracy: 59.25%
+Validation Macro-F1: 0.2300
+Per-class F1:
+  Class 0: 0.7158
+  Class 1: 0.0025
+  Class 2: 0.4318
+  Class 3: 0.0000
+  Class 4: 0.0000
+Best checkpoint saved!
+
+Epoch [2/30]
+Learning Rate: 0.0009973
+Train Loss: 0.3728
+Validation Loss: 1.7331
+Validation Accuracy: 71.45%
+Validation Macro-F1: 0.2523
+Per-class F1:
+  Class 0: 0.8131
+  Class 1: 0.0000
+  Class 2: 0.4485
+  Class 3: 0.0000
+  Class 4: 0.0000
+Best checkpoint saved!
+
+Epoch [3/30]
+Learning Rate: 0.0009891
+Train Loss: 0.3641
+Validation Loss: 1.9319
+Validation Accuracy: 69.57%
+Validation Macro-F1: 0.2457
+Per-class F1:
+  Class 0: 0.7994
+  Class 1: 0.0000
+  Class 2: 0.4292
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [4/30]
+Learning Rate: 0.0009755
+Train Loss: 0.3293
+Validation Loss: 1.3812
+Validation Accuracy: 51.04%
+Validation Macro-F1: 0.2134
+Per-class F1:
+  Class 0: 0.6300
+  Class 1: 0.0105
+  Class 2: 0.4266
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [5/30]
+Learning Rate: 0.0009568
+Train Loss: 0.2615
+Validation Loss: 1.4267
+Validation Accuracy: 68.73%
+Validation Macro-F1: 0.2471
+Per-class F1:
+  Class 0: 0.7925
+  Class 1: 0.0033
+  Class 2: 0.4400
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [6/30]
+Learning Rate: 0.0009330
+Train Loss: 0.2641
+Validation Loss: 1.2590
+Validation Accuracy: 78.09%
+Validation Macro-F1: 0.2809
+Per-class F1:
+  Class 0: 0.8638
+  Class 1: 0.0000
+  Class 2: 0.5405
+  Class 3: 0.0000
+  Class 4: 0.0000
+Best checkpoint saved!
+
+Epoch [7/30]
+Learning Rate: 0.0009045
+Train Loss: 0.1920
+Validation Loss: 1.5688
+Validation Accuracy: 74.36%
+Validation Macro-F1: 0.2703
+Per-class F1:
+  Class 0: 0.8404
+  Class 1: 0.0052
+  Class 2: 0.5060
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [8/30]
+Learning Rate: 0.0008716
+Train Loss: 0.2215
+Validation Loss: 1.6015
+Validation Accuracy: 60.05%
+Validation Macro-F1: 0.2232
+Per-class F1:
+  Class 0: 0.7255
+  Class 1: 0.0057
+  Class 2: 0.3847
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [9/30]
+Learning Rate: 0.0008346
+Train Loss: 0.1933
+Validation Loss: 2.1186
+Validation Accuracy: 49.69%
+Validation Macro-F1: 0.2238
+Per-class F1:
+  Class 0: 0.6283
+  Class 1: 0.0040
+  Class 2: 0.4867
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [10/30]
+Learning Rate: 0.0007939
+Train Loss: 0.1971
+Validation Loss: 1.6437
+Validation Accuracy: 61.92%
+Validation Macro-F1: 0.2687
+Per-class F1:
+  Class 0: 0.7377
+  Class 1: 0.0000
+  Class 2: 0.6059
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [11/30]
+Learning Rate: 0.0007500
+Train Loss: 0.1558
+Validation Loss: 1.7169
+Validation Accuracy: 75.79%
+Validation Macro-F1: 0.2742
+Per-class F1:
+  Class 0: 0.8509
+  Class 1: 0.0038
+  Class 2: 0.5165
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [12/30]
+Learning Rate: 0.0007034
+Train Loss: 0.1635
+Validation Loss: 1.9323
+Validation Accuracy: 53.22%
+Validation Macro-F1: 0.2311
+Per-class F1:
+  Class 0: 0.6561
+  Class 1: 0.0000
+  Class 2: 0.4995
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Epoch [13/30]
+Learning Rate: 0.0006545
+Train Loss: 0.1447
+Validation Loss: 1.5787
+Validation Accuracy: 52.03%
+Validation Macro-F1: 0.2307
+Per-class F1:
+  Class 0: 0.6410
+  Class 1: 0.0550
+  Class 2: 0.4574
+  Class 3: 0.0000
+  Class 4: 0.0000
+
+Early stopping triggered.
+
+=======================================================
+TRAINING COMPLETED
+=======================================================
+Best Validation Macro-F1: 0.2809
+Checkpoint: /content/ecg-arrhythmia-pytorch/models/checkpoints/best_resnet1d_inverse_augmented.pt
+
+Best checkpoint validation report:
+
+              precision    recall  f1-score   support
+
+           N       0.97      0.78      0.86      9601
+           S       0.00      0.00      0.00       208
+           V       0.38      0.93      0.54      1190
+           F       0.00      0.00      0.00         1
+           Q       0.00      0.00      0.00         6
+
+    accuracy                           0.78     11006
+   macro avg       0.27      0.34      0.28     11006
+weighted avg       0.89      0.78      0.81     11006
+

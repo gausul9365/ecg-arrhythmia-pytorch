@@ -1,0 +1,802 @@
+ECG ARRHYTHMIA CLASSIFIER
+EXPERIMENT E0 — ORIGINAL BASELINE REPORT
+------------------------------------------------------------
+
+1. EXECUTIVE SUMMARY & RESEARCH CONTEXT
+------------------------------------------------------------
+
+PROJECT:
+Patient-Aware ECG Arrhythmia Classifier with 1D Grad-CAM
+and Post-hoc Temperature Scaling.
+
+EXPERIMENT ID:
+E0
+
+EXPERIMENT NAME:
+Original Weighted Cross-Entropy Baseline and Focal Loss
+Comparison.
+
+OBJECTIVE:
+
+The objective of this project is to develop a five-class
+ECG arrhythmia classification model using a custom 1D
+Residual Neural Network implemented in PyTorch.
+
+The classifier processes single-lead ECG heartbeat
+segments and predicts one of five AAMI classes:
+
+N - Normal
+S - Supraventricular ectopic beat
+V - Ventricular ectopic beat
+F - Fusion beat
+Q - Unknown beat
+
+Each ECG heartbeat is represented by a 360-sample
+signal window sampled at 360 Hz.
+
+MODEL ARCHITECTURE:
+
+Custom 1D ResNet implemented from scratch.
+
+Architecture components:
+
+- Initial convolutional stem.
+- Four residual stages.
+- Channel progression: 32, 64, 128, 256.
+- Batch normalization.
+- ReLU activation.
+- Dropout.
+- Residual skip connections.
+- Adaptive average pooling.
+- Fully connected five-class output layer.
+
+The model uses residual connections to support deeper
+feature learning while maintaining stable gradient flow.
+
+DATASET:
+
+MIT-BIH Arrhythmia Database.
+
+The dataset was processed using WFDB and SciPy.
+
+Preprocessing included:
+
+- MLII lead extraction.
+- Fourth-order Butterworth bandpass filtering.
+- Frequency range: 0.5-40 Hz.
+- Zero-phase filtering using filtfilt.
+- R-peak-centered 360-sample segmentation.
+- Per-beat z-score normalization.
+- AAMI five-class label mapping.
+
+PATIENT-DISJOINT EVALUATION:
+
+The project uses DS1 for training and validation and
+DS2 for final testing.
+
+The split is performed at record/patient level rather
+than individual heartbeat level.
+
+This prevents beats from the same patient appearing
+across training and evaluation datasets.
+
+This is important because ECG morphology varies
+between patients. Random beat-level splitting can
+allow a model to learn patient-specific characteristics
+and produce overly optimistic evaluation results.
+
+DATASET DISTRIBUTION:
+
+Training:
+N: 36,240
+S: 736
+V: 2,598
+F: 413
+Q: 2
+
+Validation:
+N: 9,601
+S: 208
+V: 1,190
+F: 1
+Q: 6
+
+Testing:
+N: 44,235
+S: 1,837
+V: 3,220
+F: 388
+Q: 7
+
+TOTAL:
+100,682 heartbeat samples.
+
+ROLE IN CONTROLLED ABLATION STUDY:
+
+E0 establishes the original model baseline.
+
+E1 investigates square-root inverse-frequency class
+weighting.
+
+E2 investigates controlled ECG augmentation with
+the original class weights.
+
+E3 investigates the combination of square-root
+weighting and controlled augmentation.
+
+Post-hoc Temperature Scaling is used to improve
+probability calibration.
+
+1D Grad-CAM is used to visualize the signal regions
+contributing to model predictions.
+
+------------------------------------------------------------
+
+2. HYPOTHESIS & EXPERIMENTAL SETUP
+------------------------------------------------------------
+
+EXPERIMENT ID:
+E0
+
+EXPERIMENT NAME:
+Original Weighted CE Baseline.
+
+SCIENTIFIC HYPOTHESIS:
+
+The custom 1D ResNet should learn useful ECG
+morphological features and classify five AAMI
+heartbeat categories.
+
+Because the training dataset is heavily imbalanced,
+ordinary unweighted cross-entropy may favor the
+majority Normal class.
+
+Inverse-frequency class weighting is introduced to
+increase the contribution of minority-class errors
+during training.
+
+A second experiment using Focal Loss investigates
+whether emphasizing difficult examples improves
+minority-class classification.
+
+TRAINING CONFIGURATION:
+
+Architecture: Custom ResNet1D
+Optimizer: AdamW
+Initial learning rate: 0.001
+Batch size: 128
+Maximum epochs: 30
+Scheduler: CosineAnnealingLR
+Gradient clipping: 1.0
+Random seed: 42
+Early stopping patience: 7
+Checkpoint selection: Validation Macro-F1
+
+CLASS WEIGHT FORMULA:
+
+The original implementation calculates inverse-
+frequency weights using training labels only.
+
+Weight for class i:
+
+w_i = N / (C * n_i)
+
+Where:
+
+N = Total training samples
+C = Number of classes
+n_i = Number of samples belonging to class i
+
+Original calculated weights:
+
+N: 0.22069
+S: 10.86658
+V: 3.07844
+F: 19.36513
+Q: 3998.89990
+
+LOSS EXPERIMENTS:
+
+Experiment E0-A:
+Weighted Cross-Entropy.
+
+Experiment E0-B:
+Focal Loss with gamma = 2.0 and class weights
+used as alpha.
+
+Focal Loss applies an additional modulation factor
+to reduce the contribution of well-classified examples.
+
+BEST CHECKPOINTS:
+
+Selected Weighted CE checkpoint:
+best_resnet1d_weighted_ce.pt
+
+Focal Loss checkpoint:
+best_resnet1d_focal.pt
+
+Generic checkpoint best_resnet1d.pt was overwritten
+during the Focal Loss training run. It is not the
+selected E0 checkpoint.
+
+BEST EPOCHS:
+
+Weighted CE: Epoch 7
+Focal Loss: Epoch 10
+
+CONTROLLED VARIABLES:
+
+The same custom ResNet architecture and patient-
+disjoint dataset split were used for the comparison.
+
+The optimizer, learning rate, seed and training
+pipeline were retained.
+
+The loss function was the principal experimental
+difference.
+
+AUGMENTATION:
+
+No synthetic ECG augmentation was applied.
+
+------------------------------------------------------------
+
+3. PROBLEM STATEMENT, BOTTLENECKS & DATA CONSTRAINTS
+------------------------------------------------------------
+
+PRIMARY PROBLEM:
+
+The training dataset has severe class imbalance.
+
+Normal beats account for the overwhelming majority
+of training examples.
+
+The minority classes contain substantially fewer
+examples.
+
+ALGORITHMIC BOTTLENECK:
+
+The original inverse-frequency formula generates
+extremely large weights for rare classes.
+
+The Q class receives a weight of approximately
+3998.90, while the Normal class receives approximately
+0.22069.
+
+This creates a very large relative weighting difference.
+
+Such aggressive weighting can make training unstable
+and cause excessive minority-class predictions.
+
+The validation results showed that the model predicted
+the Fusion class far more frequently than its actual
+validation support justified.
+
+STRUCTURAL DATASET CONSTRAINTS:
+
+S CLASS:
+
+Training contains 736 S samples.
+
+Many training S examples are concentrated in a
+small number of records.
+
+Validation S examples come from different patient
+records.
+
+This creates a cross-patient generalization challenge.
+
+F CLASS:
+
+413 F samples exist in training.
+
+372 of these 413 samples come from record 208.
+
+This means approximately 90.1 percent of training
+F examples originate from one record.
+
+Augmentation cannot automatically create new
+patient diversity.
+
+Q CLASS:
+
+Only two Q examples exist in training.
+
+The model does not have enough independent
+examples to learn a reliable Q-class distribution.
+
+Validation contains six Q examples.
+
+Reliable Q-class generalization cannot be claimed.
+
+IMPORTANT RESEARCH LIMITATION:
+
+The poor minority-class results cannot be attributed
+only to the loss function.
+
+The dataset itself has limitations in class quantity,
+patient diversity and representation.
+
+------------------------------------------------------------
+
+4. ENGINEERING ACTIONS & LEAKAGE SAFEGUARDS
+------------------------------------------------------------
+
+IMPLEMENTED ENGINEERING COMPONENTS:
+
+- Custom ResNet1D architecture.
+- ResidualBlock1D implementation.
+- Weighted Cross-Entropy loss.
+- Focal Loss implementation.
+- AdamW optimizer.
+- Cosine learning-rate scheduling.
+- Gradient clipping.
+- Validation Macro-F1 monitoring.
+- Early stopping.
+- Best-checkpoint saving.
+- Per-class classification reporting.
+
+TRAINING ENVIRONMENT:
+
+Google Colab.
+NVIDIA Tesla T4 GPU.
+PyTorch 2.14.1+cu130.
+CUDA available.
+
+LOCAL DEVELOPMENT ENVIRONMENT:
+
+Python 3.10.11.
+PyTorch 2.14.1+cpu.
+
+LEAKAGE SAFEGUARDS:
+
+1. DS1 records were divided into training and
+   validation records.
+
+2. DS2 records were reserved for final testing.
+
+3. Record IDs were saved with processed samples.
+
+4. Automated tests verified train/validation/test
+   record disjointness.
+
+5. Class weights were calculated using training
+   labels only.
+
+6. Validation data was not used for gradient updates.
+
+7. DS2 was not used for training or hyperparameter
+   selection.
+
+8. No synthetic data was introduced in E0.
+
+CHECKPOINT PRESERVATION:
+
+Weighted CE checkpoint preserved.
+
+Focal Loss checkpoint preserved.
+
+Temperature checkpoint preserved.
+
+Reliability diagram preserved.
+
+Ten Grad-CAM images preserved.
+
+SHA256 fingerprints recorded for:
+
+best_resnet1d_weighted_ce.pt:
+6792F7B9B5510393B4F95999CD87647FB623E620EBACB79EBF6793756FC75EC3
+
+best_resnet1d_focal.pt:
+6C7C0E3BB11240370F81CCA9FCCE09F68816118F3C13F1581AEA0CCCC7D78D96
+
+temperature.pt:
+B2D7FAD24D421A10A1128CC60EB34BA9B7038B367AC41355B2295EFB5A39CA68
+
+These fingerprints can be used to verify that
+the original checkpoint files remain unchanged.
+
+------------------------------------------------------------
+
+5. QUANTITATIVE RESULTS & ERROR ANALYSIS
+------------------------------------------------------------
+
+A. WEIGHTED CE VALIDATION RESULTS
+
+Best epoch: 7
+
+Best validation Macro-F1: 0.2985
+
+Per-class validation results:
+
+Class N:
+F1-score: 0.8287
+Support: 9601
+
+Class S:
+F1-score: 0.0000
+Support: 208
+
+Class V:
+F1-score: 0.6637
+Support: 1190
+
+Class F:
+F1-score: 0.0000
+Support: 1
+
+Class Q:
+F1-score: 0.0000
+Support: 6
+
+Exact validation precision and recall values were
+not preserved in the available experiment logs.
+
+They must not be inferred from F1-score alone.
+
+VALIDATION CONFUSION ANALYSIS:
+
+Actual versus predicted class counts:
+
+Actual N:
+Predicted N: 6998
+Predicted S: 171
+Predicted V: 634
+Predicted F: 1798
+
+Actual S:
+Predicted N: 101
+Predicted S: 0
+Predicted V: 106
+Predicted F: 1
+
+Actual V:
+Predicted N: 186
+Predicted S: 11
+Predicted V: 959
+Predicted F: 34
+
+Actual F:
+Predicted N: 1
+
+Actual Q:
+Predicted N: 3
+Predicted V: 1
+Predicted F: 2
+
+PREDICTED CLASS DISTRIBUTION:
+
+N: 7289
+S: 182
+V: 1700
+F: 1835
+Q: 0
+
+IMPORTANT OBSERVATIONS:
+
+The model predicted F 1835 times despite only one
+F example existing in validation.
+
+The model failed to correctly classify any validation
+S examples.
+
+The model recognized a substantial number of V
+examples.
+
+The model retained reasonable Normal-class
+performance, but the excessive F predictions
+demonstrated a serious class-weighting problem.
+
+B. FOCAL LOSS VALIDATION RESULTS
+
+Best epoch: 10
+
+Best validation Macro-F1: 0.2798
+
+Per-class F1:
+
+N: 0.70
+S: 0.08
+V: 0.62
+F: 0.00
+Q: 0.00
+
+Focal Loss improved the observed S-class F1 compared
+with Weighted CE.
+
+However, its overall validation Macro-F1 was lower.
+
+Validation loss remained high, approximately
+13-17 during later training epochs, even as training
+loss decreased.
+
+This indicated poor generalization and possible
+overfitting or unstable minority-class learning.
+
+C. FINAL HELD-OUT DS2 RESULTS
+
+Selected checkpoint:
+best_resnet1d_weighted_ce.pt
+
+Accuracy: 0.8353
+Macro-F1: 0.3471
+
+CLASS N:
+Precision: 0.9360
+Recall: 0.8809
+F1-score: 0.9076
+PR-AUC: 0.9275
+
+CLASS S:
+Precision: 0.0239
+Recall: 0.0289
+F1-score: 0.0261
+PR-AUC: 0.0277
+
+CLASS V:
+Precision: 0.7953
+Recall: 0.7599
+F1-score: 0.7772
+PR-AUC: 0.8422
+
+CLASS F:
+Precision: 0.0141
+Recall: 0.1005
+F1-score: 0.0248
+PR-AUC: 0.0183
+
+CLASS Q:
+Precision: 0.0000
+Recall: 0.0000
+F1-score: 0.0000
+PR-AUC: 0.0007
+
+DS2 CONFUSION MATRIX:
+
+                 Predicted
+Actual          N       S       V       F       Q
+
+N             38965    2138     601    2531      0
+S              1754      53      10      20      0
+V               576      28    2447     169      0
+F               333       1      15      39      0
+Q                 3       0       4       0      0
+
+DS2 ERROR ANALYSIS:
+
+Normal classification was strong.
+
+Ventricular classification was also reasonably strong.
+
+S classification remained extremely weak.
+
+Fusion classification remained extremely weak.
+
+The model failed to identify Q examples correctly.
+
+Overall accuracy was not a sufficient indicator
+of model quality because the dataset was dominated
+by Normal beats.
+
+The held-out DS2 Macro-F1 of 0.3471 was higher
+than validation Macro-F1 of 0.2985, but this does
+not remove the minority-class generalization issue.
+
+------------------------------------------------------------
+
+6. OUTCOME, CLINICAL SIGNIFICANCE & NEXT STEP DECISION
+------------------------------------------------------------
+
+EXPERIMENT VERDICT:
+
+Weighted CE achieved a higher validation Macro-F1
+than Focal Loss.
+
+Weighted CE:
+0.2985
+
+Focal Loss:
+0.2798
+
+Therefore, Weighted CE was selected as the original
+baseline model.
+
+Focal Loss improved observed S-class F1 from
+0.00 to 0.08, but did not improve overall Macro-F1.
+
+N AND V STABILITY:
+
+DS2 N F1: 0.9076
+
+DS2 V F1: 0.7772
+
+These classes showed substantially better performance
+than S, F and Q.
+
+MINORITY-CLASS PERFORMANCE:
+
+S, F and Q remained serious weaknesses.
+
+The original inverse-frequency weighting strategy
+did not solve minority-class generalization.
+
+TEMPERATURE SCALING:
+
+Temperature was fitted using validation logits.
+
+Learned temperature:
+1.217243
+
+DS2 calibration results:
+
+Before scaling:
+NLL: 0.591699
+ECE: 0.064633
+Brier: 0.252911
+
+After scaling:
+NLL: 0.539339
+ECE: 0.039523
+Brier: 0.248907
+
+All three calibration metrics improved.
+
+Temperature Scaling improves probability calibration.
+It does not independently improve the classifier's
+underlying class discrimination or guarantee better
+minority-class predictions.
+
+GRAD-CAM:
+
+Ten Grad-CAM outputs were generated.
+
+Five V and five S samples were selected.
+
+All ten selected samples were misclassified.
+
+The visual quality and physiological relevance
+of the generated heatmaps have not yet been
+independently verified.
+
+Grad-CAM provides a visualization of model
+sensitivity. It is not proof of clinical reasoning.
+
+DEPLOYMENT:
+
+FastAPI and Streamlit integration was completed.
+
+CPU inference was tested.
+
+Warm inference measurements:
+
+Average: 4.358 ms
+Minimum: 3.433 ms
+Maximum: 5.942 ms
+
+These measurements represent warmed internal
+inference timing, not complete cold-start HTTP
+latency.
+
+FINAL DECISION:
+
+The original Weighted CE model remains the E0
+baseline.
+
+The current inverse-frequency weighting may be
+too aggressive.
+
+The next experiment will investigate square-root
+inverse-frequency class weighting.
+
+E1 will keep the architecture, patient split and
+training pipeline fixed.
+
+No augmentation will be introduced in E1.
+
+------------------------------------------------------------
+
+7. INTERVIEWER & RESEARCH PANEL DEFENSE (Q&A)
+------------------------------------------------------------
+
+QUESTION 1:
+
+Why did you use a patient-disjoint split instead
+of randomly splitting individual ECG beats?
+
+ANSWER:
+
+ECG morphology varies across patients.
+
+If individual beats from the same patient appear
+in both training and validation datasets, the model
+may learn patient-specific characteristics.
+
+This can produce overly optimistic evaluation results.
+
+We therefore split at record/patient level.
+
+DS1 was used for training and validation, while
+DS2 was reserved for final testing.
+
+This provides a more realistic evaluation of
+generalization to unseen patients.
+
+QUESTION 2:
+
+Your model achieved approximately 83.5 percent
+accuracy, but minority-class F1 scores were very low.
+How do you explain this?
+
+ANSWER:
+
+The dataset is highly imbalanced.
+
+Normal beats dominate the dataset, so a model can
+achieve high overall accuracy while failing to
+identify important minority classes.
+
+For this reason, we monitor Macro-F1, per-class
+precision, recall and confusion matrices.
+
+Our results showed strong Normal and Ventricular
+classification but poor Supraventricular, Fusion
+and Unknown classification.
+
+This demonstrated that overall accuracy alone
+was not sufficient to evaluate our model.
+
+QUESTION 3:
+
+Why didn't you simply use GANs or SMOTE to balance
+the minority classes?
+
+ANSWER:
+
+Synthetic data generation does not automatically
+create new independent patient information.
+
+Our Fusion samples are heavily concentrated in
+one patient record, and our Unknown class has
+only two training examples.
+
+Generating many synthetic copies could increase
+sample count without increasing patient diversity.
+
+We therefore chose controlled signal-level
+augmentation as an initial experiment.
+
+We also preserve patient-disjoint validation and
+testing to avoid data leakage.
+
+Any synthetic-data approach must demonstrate
+improved generalization on unseen patients rather
+than merely improved training performance.
+
+------------------------------------------------------------
+
+FINAL E0 CONCLUSION
+------------------------------------------------------------
+
+E0 established a working custom 1D ResNet baseline
+for patient-aware ECG arrhythmia classification.
+
+Weighted CE outperformed Focal Loss in overall
+validation Macro-F1 and was selected as the baseline.
+
+However, minority-class performance remains poor.
+
+The experiment identified two major challenges:
+
+1. Aggressive class weighting can distort training.
+2. Severe patient-level class concentration limits
+   minority-class generalization.
+
+The next experiment, E1, will investigate whether
+square-root inverse-frequency class weighting
+provides a more stable training objective.
+
+E0 is preserved as the reference point for all
+subsequent controlled experiments.
+
+END OF REPORT E0
+------------------------------------------------------------

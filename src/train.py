@@ -1,4 +1,4 @@
-
+import math
 from pathlib import Path
 import random
 
@@ -24,8 +24,77 @@ DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 CHECKPOINT_DIR = PROJECT_ROOT / "models" / "checkpoints"
 CHECKPOINT_PATH = (
-    CHECKPOINT_DIR / "best_resnet1d_sqrt_weighted.pt"
+    CHECKPOINT_DIR / "best_resnet1d_inverse_augmented.pt"
 )
+
+
+
+def augment_ecg_batch(signals, labels, probability=0.5):
+    """
+    Apply mild ECG augmentation to S and F beats only.
+
+    signals: (batch, 1, 360)
+    labels:  (batch,)
+
+    Class mapping:
+        S = 1
+        F = 3
+    """
+
+    augmented = signals.clone()
+
+    # Only S and F samples are eligible.
+    eligible_mask = (labels == 1) | (labels == 3)
+
+    # Select eligible samples with the given probability.
+    selected_mask = (
+        eligible_mask &
+        (torch.rand(labels.shape, device=labels.device) < probability)
+    )
+
+    if not selected_mask.any():
+        return augmented
+
+    selected = augmented[selected_mask]
+
+    # 1. Gaussian noise
+    noise = torch.randn_like(selected) * 0.01
+    selected = selected + noise
+
+    # 2. Mild baseline wander
+    batch_size = selected.shape[0]
+    signal_length = selected.shape[-1]
+
+    time = torch.linspace(
+        0,
+        1,
+        signal_length,
+        device=selected.device,
+        dtype=selected.dtype
+    ).view(1, 1, -1)
+
+    frequency = torch.rand(
+        batch_size, 1, 1, device=selected.device
+    ) * 0.5 + 0.1
+
+    phase = torch.rand(
+        batch_size, 1, 1, device=selected.device
+    ) * (2 * math.pi)
+
+    amplitude = torch.rand(
+        batch_size, 1, 1, device=selected.device
+    ) * 0.02 + 0.01
+
+    wander = amplitude * torch.sin(
+        2 * math.pi * frequency * time + phase
+    )
+
+    selected = selected + wander
+
+    augmented[selected_mask] = selected
+
+    return augmented
+
 
 
 # CONFIGURATION
@@ -93,10 +162,17 @@ def create_dataloaders(config):
 # LOSS FUNCTION
 
 def create_loss_function(config, train_labels, device):
+    weight_strategy = config.get(
+    "class_weight_strategy", "sqrt"
+    )
+
     class_weights = compute_class_weights(
         train_labels,
-        num_classes=5
+        num_classes=5,
+        strategy=weight_strategy
     ).to(device)
+
+    print(f"Class weight strategy: {weight_strategy}")
 
     loss_type = config.get("loss", "weighted_ce").lower()
 
@@ -124,6 +200,7 @@ def create_loss_function(config, train_labels, device):
 
 # TRAINING
 
+
 def train_one_epoch(
     model,
     loader,
@@ -136,15 +213,28 @@ def train_one_epoch(
     running_loss = 0.0
 
     for signals, labels in loader:
+
+        # Move batch to selected device
         signals = signals.to(device)
         labels = labels.to(device)
 
+        # E2: Augment only eligible training beats (S and F)
+        signals = augment_ecg_batch(
+            signals,
+            labels,
+            probability=0.5
+        )
+
+        # Reset gradients
         optimizer.zero_grad()
 
+        # Forward pass
         outputs = model(signals)
 
+        # Calculate loss
         loss = criterion(outputs, labels)
 
+        # Backpropagation
         loss.backward()
 
         # Prevent excessively large gradients
@@ -153,11 +243,13 @@ def train_one_epoch(
             max_norm=1.0
         )
 
+        # Update model parameters
         optimizer.step()
 
         running_loss += loss.item()
 
     return running_loss / len(loader)
+
 
 
 # VALIDATION

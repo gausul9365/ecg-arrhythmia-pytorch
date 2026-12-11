@@ -4,11 +4,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-def compute_class_weights(labels, num_classes=5):
-    """
-    Calculate normalized square-root inverse-frequency
-    class weights using training labels only.
-    """
+
+def compute_class_weights(labels, num_classes=5, strategy="sqrt"):
 
     labels = torch.as_tensor(
         labels, dtype=torch.long
@@ -29,12 +26,21 @@ def compute_class_weights(labels, num_classes=5):
             "At least one class has zero training samples."
         )
 
-    weights = 1.0 / torch.sqrt(class_counts)
+    if strategy == "inverse":
+        weights = labels.numel() /(
+        num_classes * class_counts
+    )
 
-    # Normalize weights so their mean is 1.
-    weights = weights / weights.mean()
+    elif strategy == "sqrt":
+        weights = 1.0 / torch.sqrt(class_counts)
+        weights = weights / weights.mean()
+
+    else:
+        raise ValueError("Unknown weight strategy.")
+
 
     return weights
+
 
 
 class FocalLoss(nn.Module):

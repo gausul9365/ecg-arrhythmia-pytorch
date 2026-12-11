@@ -1,0 +1,1073 @@
+ECG ARRHYTHMIA CLASSIFIER
+EXPERIMENT E1 — SQUARE-ROOT CLASS WEIGHTING REPORT
+------------------------------------------------------------
+
+1. EXECUTIVE SUMMARY & RESEARCH CONTEXT
+------------------------------------------------------------
+
+PROJECT:
+Patient-Aware ECG Arrhythmia Classifier with 1D Grad-CAM
+and Post-hoc Temperature Scaling.
+
+EXPERIMENT ID:
+E1
+
+EXPERIMENT NAME:
+Square-Root Inverse-Frequency Weighted Cross-Entropy.
+
+OBJECTIVE:
+
+The objective of this experiment was to investigate
+whether reducing the aggressive inverse-frequency
+class weights from E0 could improve model generalization.
+
+The classifier uses a custom 1D Residual Neural Network
+implemented in PyTorch.
+
+It processes single-lead ECG heartbeat segments and
+predicts five AAMI classes:
+
+N - Normal beat
+S - Supraventricular ectopic beat
+V - Ventricular ectopic beat
+F - Fusion beat
+Q - Unknown beat
+
+Each heartbeat is represented by a 360-sample ECG
+window sampled at 360 Hz.
+
+MODEL ARCHITECTURE:
+
+Custom ResNet1D implemented from scratch.
+
+Architecture:
+
+- Initial convolutional stem.
+- Four residual stages.
+- Channel progression: 32, 64, 128, 256.
+- Batch normalization.
+- ReLU activation.
+- Dropout.
+- Residual skip connections.
+- Adaptive average pooling.
+- Fully connected five-class output layer.
+
+The architecture was kept unchanged from E0.
+
+DATASET:
+
+MIT-BIH Arrhythmia Database.
+
+Preprocessing included:
+
+- MLII lead extraction.
+- Fourth-order Butterworth bandpass filtering.
+- Frequency range: 0.5-40 Hz.
+- Zero-phase filtering using filtfilt.
+- R-peak-centered segmentation.
+- 360 samples per heartbeat.
+- Per-beat z-score normalization.
+- AAMI five-class label mapping.
+
+PATIENT-DISJOINT DATA SPLITTING:
+
+DS1 was used for training and validation.
+
+DS2 was reserved for final held-out testing.
+
+The DS1 records were divided into training and
+validation records at record/patient level.
+
+The DS2 records were not used for training or
+validation-based model selection.
+
+This prevents individual beats from the same patient
+appearing across training and evaluation datasets.
+
+Patient-disjoint splitting is important because ECG
+morphology varies between patients.
+
+Random beat-level splitting can allow a model to
+learn patient-specific characteristics and produce
+overly optimistic evaluation results.
+
+DATASET DISTRIBUTION:
+
+Training:
+N: 36,240
+S: 736
+V: 2,598
+F: 413
+Q: 2
+
+Validation:
+N: 9,601
+S: 208
+V: 1,190
+F: 1
+Q: 6
+
+Testing:
+N: 44,235
+S: 1,837
+V: 3,220
+F: 388
+Q: 7
+
+Total heartbeat samples: 100,682.
+
+ROLE IN THE CONTROLLED ABLATION STUDY:
+
+E0:
+Original inverse-frequency Weighted CE baseline.
+
+E1:
+Square-root inverse-frequency Weighted CE.
+
+E2:
+Original class weights with controlled ECG augmentation.
+
+E3:
+Square-root class weights with controlled ECG augmentation.
+
+E1 specifically isolates the effect of changing
+the class-weight calculation.
+
+Post-hoc Temperature Scaling and 1D Grad-CAM remain
+part of the broader project for probability calibration
+and signal-level interpretation.
+
+------------------------------------------------------------
+
+2. HYPOTHESIS & EXPERIMENTAL SETUP
+------------------------------------------------------------
+
+EXPERIMENT ID:
+E1
+
+EXPERIMENT NAME:
+Square-Root Inverse-Frequency Class Weighting.
+
+SCIENTIFIC HYPOTHESIS:
+
+The original inverse-frequency weighting strategy
+in E0 generated extremely large weights for rare
+classes, particularly Q and F.
+
+These extreme weights may have distorted the training
+objective and contributed to unstable minority-class
+predictions.
+
+The E1 hypothesis was that square-root inverse-
+frequency weighting would reduce this imbalance in
+the loss contribution and improve validation
+generalization.
+
+CLASS WEIGHT FORMULA:
+
+The original E0 formula was:
+
+w_i = N / (C * n_i)
+
+The E1 formula was:
+
+w_i = 1 / sqrt(n_i)
+
+The weights were then normalized:
+
+w_i = w_i / mean(w)
+
+Where:
+
+N = Total number of training samples.
+C = Number of classes.
+n_i = Number of training samples in class i.
+
+Only training labels were used to calculate weights.
+
+E1 TRAINING CLASS COUNTS:
+
+N: 36,240
+S: 736
+V: 2,598
+F: 413
+Q: 2
+
+E1 CALCULATED CLASS WEIGHTS:
+
+N: 0.03210688
+S: 0.22529589
+V: 0.11991474
+F: 0.30075800
+Q: 4.32192469
+
+E0 VERSUS E1 CLASS WEIGHTS:
+
+Class N:
+E0: 0.22069
+E1: 0.03211
+
+Class S:
+E0: 10.86658
+E1: 0.22530
+
+Class V:
+E0: 3.07844
+E1: 0.11991
+
+Class F:
+E0: 19.36513
+E1: 0.30076
+
+Class Q:
+E0: 3998.89990
+E1: 4.32192
+
+The most significant change was the reduction in
+the extreme Q-class weight.
+
+TRAINING CONFIGURATION:
+
+Architecture: Custom ResNet1D
+Loss: Weighted Cross-Entropy
+Optimizer: AdamW
+Learning rate: 0.001
+Batch size: 128
+Maximum epochs: 30
+Scheduler: CosineAnnealingLR
+Gradient clipping: 1.0
+Random seed: 42
+Early stopping patience: 7
+Device: NVIDIA Tesla T4
+PyTorch: 2.14.1+cu130
+
+BEST CHECKPOINT:
+
+best_resnet1d_sqrt_weighted.pt
+
+Best epoch: 7
+
+Best validation Macro-F1:
+0.33764581327651094
+
+CONTROLLED VARIABLES:
+
+The following were retained from E0:
+
+- Custom ResNet1D architecture.
+- Training, validation and test record assignments.
+- Preprocessed ECG datasets.
+- Optimizer.
+- Learning rate.
+- Batch size.
+- Random seed.
+- Maximum epoch configuration.
+- Learning-rate scheduling.
+- Gradient clipping.
+- Early stopping strategy.
+
+PRIMARY EXPERIMENTAL CHANGE:
+
+Only the class-weight calculation was changed.
+
+AUGMENTATION:
+
+No synthetic ECG augmentation was applied.
+
+No Gaussian noise or baseline wander was introduced.
+
+No individual beats were duplicated or synthetically
+generated.
+
+------------------------------------------------------------
+
+3. PROBLEM STATEMENT, BOTTLENECKS & DATA CONSTRAINTS
+------------------------------------------------------------
+
+PROBLEM INVESTIGATED:
+
+E0 used inverse-frequency class weighting.
+
+The calculated Q-class weight was approximately
+3998.90, compared with approximately 0.22069
+for the Normal class.
+
+This represented an extremely large relative
+weighting difference.
+
+The model showed unstable validation behaviour
+and excessive Fusion predictions.
+
+E1 investigated whether square-root weighting
+could reduce this problem.
+
+ALGORITHMIC BOTTLENECKS:
+
+Square-root weighting reduced the extreme relative
+weighting differences.
+
+However, reducing class weights also reduced the
+relative contribution of minority-class errors.
+
+This may explain why improved N and V performance
+did not translate into substantial S, F and Q
+recognition.
+
+The results show that class-weight modification
+alone was insufficient to solve the minority-class
+generalization problem.
+
+STRUCTURAL DATASET CONSTRAINTS:
+
+S CLASS:
+
+Training contains 736 S samples.
+
+S samples are concentrated in a limited number
+of patient records.
+
+Validation contains 208 S samples from different
+patient records.
+
+The model must generalize across patient morphology
+rather than memorize individual ECG patterns.
+
+F CLASS:
+
+Training contains 413 F samples.
+
+372 of these 413 samples originate from record 208.
+
+Approximately 90.1 percent of training F samples
+therefore originate from one patient record.
+
+Validation contains only one F sample.
+
+This makes validation F1 extremely unstable and
+prevents a reliable assessment of F generalization.
+
+Q CLASS:
+
+Training contains only two Q samples.
+
+Validation contains six Q samples.
+
+This is insufficient to learn a reliable Q-class
+distribution or make a strong generalization claim.
+
+IMPORTANT DISTINCTION:
+
+Algorithmic imbalance and structural data limitations
+are different problems.
+
+Changing class weights modifies the training loss.
+
+It does not create additional independent patients,
+new ECG morphologies or new physiological information.
+
+E1 addressed the weighting strategy but did not
+resolve the underlying patient-diversity limitations.
+
+------------------------------------------------------------
+
+4. ENGINEERING ACTIONS & LEAKAGE SAFEGUARDS
+------------------------------------------------------------
+
+CODE CHANGES:
+
+FILE:
+src/models/losses.py
+
+The compute_class_weights() function was modified.
+
+Original inverse-frequency weighting was replaced
+with normalized square-root inverse-frequency
+weighting.
+
+The function continues to validate:
+
+- Non-empty labels.
+- Valid class indices.
+- Non-zero training counts for all classes.
+
+FocalLoss implementation remained unchanged.
+
+FILE:
+src/train.py
+
+The checkpoint path was changed to:
+
+models/checkpoints/best_resnet1d_sqrt_weighted.pt
+
+This prevented E1 training from overwriting the
+original E0 checkpoint.
+
+TRAINING PIPELINE:
+
+The existing training pipeline was reused.
+
+No model architecture changes were introduced.
+
+No preprocessing changes were introduced.
+
+No dataset splitting changes were introduced.
+
+No augmentation code was introduced.
+
+CHECKPOINT SELECTION:
+
+The best checkpoint was selected using validation
+Macro-F1.
+
+Best epoch: 7.
+
+Best validation Macro-F1: 0.33764581327651094.
+
+LEAKAGE SAFEGUARDS:
+
+1. Patient-disjoint record splitting was preserved.
+
+2. Training labels alone were used to calculate
+   class weights.
+
+3. Validation samples were not used for gradient
+   updates.
+
+4. Validation data remained unaugmented.
+
+5. DS2 remained excluded from training and model
+   selection.
+
+6. No synthetic samples were generated from
+   validation or test data.
+
+7. The original E0 checkpoint was not overwritten.
+
+DATASET VERIFICATION:
+
+Training shape:
+(39989, 360)
+
+Validation shape:
+(11006, 360)
+
+Test shape:
+(49687, 360)
+
+Unique training records: 17
+Unique validation records: 5
+Unique test records: 22
+
+GPU:
+
+NVIDIA Tesla T4.
+
+CUDA availability: True.
+
+CODE COMPILATION:
+
+src/train.py: PASSED
+src/models/losses.py: PASSED
+src/models/resnet1d.py: PASSED
+
+All E1 readiness checks passed before training.
+
+------------------------------------------------------------
+
+5. QUANTITATIVE RESULTS & ERROR ANALYSIS
+------------------------------------------------------------
+
+A. TRAINING OBSERVATIONS
+
+Training completed with early stopping.
+
+Best epoch: 7.
+
+Early stopping triggered after epoch 14.
+
+Training loss decreased from:
+
+Epoch 1: 0.3757
+Epoch 14: 0.0739
+
+Validation Macro-F1 varied across epochs.
+
+EPOCH-WISE VALIDATION RESULTS:
+
+Epoch 1:
+Train Loss: 0.3757
+Validation Loss: 1.6762
+Accuracy: 66.75%
+Macro-F1: 0.2517
+
+Epoch 2:
+Train Loss: 0.2450
+Validation Loss: 1.0585
+Accuracy: 78.68%
+Macro-F1: 0.2888
+
+Epoch 3:
+Train Loss: 0.2072
+Validation Loss: 1.2902
+Accuracy: 73.54%
+Macro-F1: 0.2651
+
+Epoch 4:
+Train Loss: 0.1815
+Validation Loss: 1.4509
+Accuracy: 54.79%
+Macro-F1: 0.2480
+
+Epoch 5:
+Train Loss: 0.1568
+Validation Loss: 0.9496
+Accuracy: 81.01%
+Macro-F1: 0.3040
+
+Epoch 6:
+Train Loss: 0.1473
+Validation Loss: 1.2254
+Accuracy: 73.09%
+Macro-F1: 0.2627
+
+Epoch 7:
+Train Loss: 0.1308
+Validation Loss: 0.9502
+Accuracy: 88.00%
+Macro-F1: 0.3376
+
+Epoch 8:
+Train Loss: 0.1235
+Validation Loss: 1.1953
+Accuracy: 63.58%
+Macro-F1: 0.2510
+
+Epoch 9:
+Train Loss: 0.1142
+Validation Loss: 1.2608
+Accuracy: 62.61%
+Macro-F1: 0.2507
+
+Epoch 10:
+Train Loss: 0.0992
+Validation Loss: 1.1089
+Accuracy: 71.73%
+Macro-F1: 0.2767
+
+Epoch 11:
+Train Loss: 0.0962
+Validation Loss: 1.0932
+Accuracy: 77.86%
+Macro-F1: 0.2916
+
+Epoch 12:
+Train Loss: 0.0901
+Validation Loss: 1.4195
+Accuracy: 58.50%
+Macro-F1: 0.2440
+
+Epoch 13:
+Train Loss: 0.0785
+Validation Loss: 1.3746
+Accuracy: 57.65%
+Macro-F1: 0.2824
+
+Epoch 14:
+Train Loss: 0.0739
+Validation Loss: 1.3552
+Accuracy: 65.50%
+Macro-F1: 0.2577
+
+The best checkpoint was saved at epoch 7.
+
+B. COMPLETE VALIDATION CLASSIFICATION REPORT
+
+Best checkpoint:
+best_resnet1d_sqrt_weighted.pt
+
+Best epoch: 7
+
+Overall accuracy:
+0.879975
+
+Validation Macro-F1:
+0.337646
+
+CLASS N:
+
+Precision: 0.951164
+Recall: 0.914905
+F1-score: 0.932682
+Support: 9601
+
+CLASS S:
+
+Precision: 0.004425
+Recall: 0.004808
+F1-score: 0.004608
+Support: 208
+
+CLASS V:
+
+Precision: 0.745650
+Recall: 0.756303
+F1-score: 0.750939
+Support: 1190
+
+CLASS F:
+
+Precision: 0.000000
+Recall: 0.000000
+F1-score: 0.000000
+Support: 1
+
+CLASS Q:
+
+Precision: 0.000000
+Recall: 0.000000
+F1-score: 0.000000
+Support: 6
+
+MACRO AVERAGE:
+
+Precision: 0.340248
+Recall: 0.335203
+F1-score: 0.337646
+Support: 11006
+
+WEIGHTED AVERAGE:
+
+Precision: 0.910446
+Recall: 0.879975
+F1-score: 0.894899
+Support: 11006
+
+C. VALIDATION CONFUSION MATRIX
+
+Rows represent actual classes.
+Columns represent predicted classes.
+
+Class order:
+
+N, S, V, F, Q
+
+CONFUSION MATRIX:
+
+                 Predicted
+Actual          N       S       V       F       Q
+
+N             8784     215     285     317       0
+S              184       1      22       1       0
+V              260      10     900      20       0
+F                1       0       0       0       0
+Q                6       0       0       0       0
+
+D. ACTUAL CLASS DISTRIBUTION
+
+N: 9601
+S: 208
+V: 1190
+F: 1
+Q: 6
+
+E. PREDICTED CLASS DISTRIBUTION
+
+N: 9235
+S: 226
+V: 1207
+F: 338
+Q: 0
+
+F. ERROR ANALYSIS
+
+NORMAL CLASS:
+
+8784 of 9601 Normal beats were correctly classified.
+
+The model achieved an F1-score of 0.932682.
+
+This was a substantial improvement over E0.
+
+SUPRAVENTRICULAR CLASS:
+
+Only 1 of 208 S samples was correctly classified.
+
+184 S samples were classified as N.
+
+22 S samples were classified as V.
+
+The resulting F1-score was 0.004608.
+
+The model still failed to generalize effectively
+to the S class.
+
+VENTRICULAR CLASS:
+
+900 of 1190 V samples were correctly classified.
+
+The model achieved an F1-score of 0.750939.
+
+This was an improvement over the E0 validation
+V F1-score of 0.6637.
+
+FUSION CLASS:
+
+The single actual F sample was classified as N.
+
+The model predicted F 338 times.
+
+None of these F predictions was correct.
+
+Therefore, the model produced 338 false-positive
+F predictions and failed to detect the actual
+validation F sample.
+
+The F validation support of one is too small
+for reliable performance conclusions.
+
+UNKNOWN CLASS:
+
+All six Q samples were classified as N.
+
+The model did not predict Q at all.
+
+The Q class remains unlearned.
+
+G. E0 VERSUS E1 VALIDATION COMPARISON
+
+E0 Macro-F1: 0.2985
+
+E1 Macro-F1: 0.337646
+
+Absolute improvement:
+
+Approximately 0.03915.
+
+Relative improvement:
+
+Approximately 13.1 percent.
+
+CLASS-WISE F1 COMPARISON:
+
+N:
+E0: 0.8287
+E1: 0.932682
+
+S:
+E0: 0.0000
+E1: 0.004608
+
+V:
+E0: 0.6637
+E1: 0.750939
+
+F:
+E0: 0.0000
+E1: 0.000000
+
+Q:
+E0: 0.0000
+E1: 0.000000
+
+IMPORTANT INTERPRETATION:
+
+E1 improved overall validation Macro-F1.
+
+Most of the improvement came from N and V.
+
+S showed a very small non-zero F1 improvement.
+
+F and Q remained completely unsuccessful.
+
+This experiment therefore supports the hypothesis
+that the original weighting strategy was too aggressive
+for overall validation performance.
+
+However, it does not demonstrate a successful
+solution to minority-class recognition.
+
+DS2 WAS NOT EVALUATED IN E1.
+
+No E1 held-out test performance claim is made.
+
+------------------------------------------------------------
+
+6. OUTCOME, CLINICAL SIGNIFICANCE & NEXT STEP DECISION
+------------------------------------------------------------
+
+EXPERIMENT VERDICT:
+
+The E1 hypothesis received partial support.
+
+Square-root inverse-frequency weighting improved
+validation Macro-F1 from 0.2985 to 0.337646.
+
+The relative improvement was approximately 13.1%.
+
+The Normal and Ventricular classes improved.
+
+The Supraventricular class showed only a negligible
+improvement.
+
+Fusion and Unknown remained unsuccessful.
+
+N AND V STABILITY:
+
+N F1 improved from 0.8287 to 0.932682.
+
+V F1 improved from 0.6637 to 0.750939.
+
+The improvement in these classes suggests that
+the revised weighting strategy produced better
+validation behaviour for the classes the model
+could already learn.
+
+MINORITY-CLASS PERFORMANCE:
+
+S remains extremely weak.
+
+F remains undetected.
+
+Q remains undetected.
+
+The dataset's patient-level representation and
+class scarcity remain important limitations.
+
+CLINICAL SIGNIFICANCE:
+
+The classifier must not be considered clinically
+reliable based on overall accuracy alone.
+
+A high Normal-class score does not compensate
+for failure to detect minority arrhythmia classes.
+
+The current model is an experimental research
+prototype and not a clinically validated diagnostic
+system.
+
+TEMPERATURE SCALING:
+
+E0 demonstrated improvements in NLL, ECE and
+Brier score after temperature scaling.
+
+Temperature Scaling can improve probability
+calibration.
+
+It does not independently correct classification
+errors or recover arrhythmia classes that the
+model fails to recognize.
+
+The E1 model has not yet been recalibrated.
+
+GRAD-CAM:
+
+The project has generated ten Grad-CAM outputs
+for E0.
+
+Their physiological relevance has not yet been
+independently verified.
+
+Grad-CAM provides a visualization of model
+sensitivity and should not be treated as proof
+of clinical reasoning.
+
+E1-specific Grad-CAM analysis has not yet been
+performed.
+
+DEPLOYMENT:
+
+The existing FastAPI and Streamlit implementation
+was built around the E0 model.
+
+The E1 checkpoint has not yet been selected for
+deployment.
+
+The API should only be updated after the final
+model selection and corresponding recalibration.
+
+NEXT EXPERIMENT:
+
+E2 — ORIGINAL WEIGHTS WITH CONTROLLED ECG
+AUGMENTATION.
+
+The next experiment will investigate whether
+controlled signal-level augmentation can improve
+minority-class learning while retaining the original
+E0 class weights.
+
+The proposed transformations are:
+
+- Mild Gaussian noise.
+- Mild baseline wander.
+
+Target classes:
+
+S and F training samples only.
+
+N, V and Q remain unchanged initially.
+
+All augmentation must occur on training samples
+only and must preserve patient-disjoint splitting.
+
+Validation and DS2 remain unaugmented.
+
+The purpose is to investigate whether controlled
+signal variation improves generalization beyond
+what class weighting alone can achieve.
+
+------------------------------------------------------------
+
+7. INTERVIEWER & RESEARCH PANEL DEFENSE (Q&A)
+------------------------------------------------------------
+
+QUESTION 1:
+
+Why did you replace inverse-frequency class
+weighting with square-root inverse-frequency
+weighting?
+
+ANSWER:
+
+The original inverse-frequency formula generated
+extremely large weights for rare classes.
+
+For example, the Q-class weight was approximately
+3998.90.
+
+Such extreme weights can distort the training
+objective and make model predictions unstable.
+
+Square-root inverse-frequency weighting reduces
+the relative differences between class weights.
+
+In our experiment, validation Macro-F1 improved
+from 0.2985 to 0.337646.
+
+However, the improvement mainly came from
+Normal and Ventricular classification.
+
+The experiment showed that weighting strategy
+matters, but it is not sufficient to solve
+structural minority-class data limitations.
+
+QUESTION 2:
+
+Your Macro-F1 improved, but your S, F and Q
+performance remains poor. Would you call E1
+a successful experiment?
+
+ANSWER:
+
+I would call E1 a partially successful experiment.
+
+Its primary hypothesis was that less aggressive
+class weighting could improve overall generalization.
+
+Validation Macro-F1 improved by approximately
+13.1 percent relative to E0.
+
+Normal and Ventricular F1 also improved.
+
+However, Supraventricular recognition remained
+extremely weak, and Fusion and Unknown were
+not detected.
+
+Therefore, I would not claim that E1 solved
+the minority-class problem.
+
+It provided evidence that the original weighting
+strategy was too aggressive and established a
+better validation baseline for subsequent experiments.
+
+QUESTION 3:
+
+Why did you not immediately use GANs, SMOTE
+or large-scale synthetic data generation?
+
+ANSWER:
+
+Synthetic sample generation does not automatically
+create new independent patient information.
+
+Our Fusion training samples are heavily concentrated
+in one patient record, and the Unknown class has
+only two training examples.
+
+Generating hundreds of synthetic copies could
+increase the apparent sample count without
+increasing patient diversity.
+
+We therefore designed controlled augmentation
+experiments first.
+
+We will evaluate whether transformations preserve
+ECG morphology and improve performance on
+unseen validation patients before considering
+more complex generative approaches.
+
+------------------------------------------------------------
+
+FINAL E1 CONCLUSION
+------------------------------------------------------------
+
+E1 investigated square-root inverse-frequency
+class weighting as an alternative to the original
+aggressive weighting strategy.
+
+The experiment achieved a validation Macro-F1
+of 0.337646 compared with 0.2985 in E0.
+
+This represents approximately 13.1 percent
+relative improvement.
+
+Normal and Ventricular classification improved
+substantially.
+
+Supraventricular classification remained extremely
+weak, while Fusion and Unknown classification
+remained unsuccessful.
+
+The experiment supports the conclusion that
+class-weight selection has a meaningful impact
+on model generalization.
+
+However, class weighting alone cannot overcome
+severe patient-level class concentration and
+insufficient minority-class examples.
+
+E1 is preserved as the square-root weighting
+baseline for subsequent controlled experiments.
+
+DS2 has not been evaluated in E1.
+
+NEXT:
+Proceed to E2 — Original class weights with
+controlled Gaussian noise and baseline wander
+augmentation on S and F training samples only.
+
+END OF REPORT E1
+------------------------------------------------------------
+
+
+E1 validation analysis complete
+E0 vs E1 — final comparison
+Metric	E0	E1
+Validation Macro-F1	0.2985	0.3376
+N F1	0.8287	0.9327
+S F1	0.0000	0.0046
+V F1	0.6637	0.7509
+F F1	0.0000	0.0000
+Q F1	0.0000	0.0000
+
+E1 MACRO-F1 IMPROVEMENT
++13.1%
+Relative improvement over E0 validation Macro-F1.
+
+What the confusion matrix reveals
+Three important findings:
+1. N and V improved substantially.
+2. Only 1 of 208 S samples was correctly classified.
+3. All 338 predictions of F were false positives; the single actual F sample was predicted as N.
+Q also remains completely unrecognized.
+
+This tells us that reducing extreme class weights improved overall generalization, but it did not solve minority-class recognition.

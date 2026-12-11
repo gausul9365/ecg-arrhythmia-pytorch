@@ -1,0 +1,639 @@
+
+ECG ARRHYTHMIA CLASSIFIER
+EXPERIMENT E2 — ORIGINAL CLASS WEIGHTS WITH CONTROLLED AUGMENTATION
+
+======================================================================
+1. EXECUTIVE SUMMARY & RESEARCH CONTEXT
+======================================================================
+
+Experiment ID: E2
+Project: Patient-Aware ECG Arrhythmia Classifier
+Dataset: MIT-BIH Arrhythmia Database
+Architecture: Custom 1D ResNet
+Framework: PyTorch
+Hardware: Google Colab Tesla T4 GPU
+Evaluation strategy: Patient-disjoint validation
+Training split: DS1 training subset
+Validation split: DS1 validation subset
+Held-out test split: DS2 (NOT EVALUATED IN E2)
+
+Objective:
+
+Investigate whether controlled ECG signal augmentation, applied
+exclusively to minority classes S and F, can improve balanced
+five-class arrhythmia classification.
+
+E2 combines:
+
+1. Original inverse-frequency class weighting.
+2. Gaussian noise augmentation.
+3. Mild baseline wander augmentation.
+4. Training-only augmentation.
+5. Validation-based model selection using Macro-F1.
+
+Final result:
+
+Best validation Macro-F1: 0.280851
+Best epoch: 6
+Validation accuracy: 78.0938%
+
+Comparison:
+
+E0 Macro-F1: 0.2985
+E1 Macro-F1: 0.337646
+E2 Macro-F1: 0.280851
+
+E2 underperformed both previous experiments.
+
+The experiment did not support the hypothesis that the selected
+augmentation configuration would improve balanced classification.
+
+The model showed increased V recall but significantly reduced
+V precision. S, F and Q recognition remained unsuccessful.
+
+
+======================================================================
+2. HYPOTHESIS & EXPERIMENTAL SETUP
+======================================================================
+
+Research hypothesis:
+
+Applying mild Gaussian noise and baseline wander to selected S and F
+training beats may improve minority-class generalization by exposing
+the model to controlled variations in ECG signal characteristics.
+
+Experimental configuration:
+
+Architecture:
+Custom ResNet1D.
+
+Input:
+360 samples per heartbeat.
+
+Input tensor:
+(batch_size, 1, 360)
+
+Output:
+Five classes: N, S, V, F, Q.
+
+Optimizer:
+AdamW.
+
+Learning rate:
+0.001.
+
+Batch size:
+128.
+
+Maximum epochs:
+30.
+
+Random seed:
+42.
+
+Learning rate scheduler:
+CosineAnnealingLR.
+
+Gradient clipping:
+1.0.
+
+Early stopping:
+Patience = 7.
+
+Loss:
+Weighted Cross Entropy.
+
+Class weighting:
+Original inverse-frequency formula.
+
+Class weights:
+
+N = 0.22068985
+S = 10.86657524
+V = 3.07844496
+F = 19.36513329
+Q = 3998.90014648
+
+Augmentation configuration:
+
+Gaussian noise standard deviation:
+0.01.
+
+Baseline wander amplitude:
+0.01 to 0.03.
+
+Baseline wander frequency parameter:
+0.1 to 0.6 cycles over the normalized window.
+
+Augmentation probability:
+50% per eligible training beat.
+
+Eligible classes:
+S (class 1)
+F (class 3)
+
+Non-eligible classes:
+N (class 0)
+V (class 2)
+Q (class 4)
+
+Augmentation was performed dynamically during training.
+No permanent augmented copies were added to the dataset.
+
+
+======================================================================
+3. PROBLEM STATEMENT, BOTTLENECKS & DATA CONSTRAINTS
+======================================================================
+
+Original training distribution:
+
+N = 36,240
+S = 736
+V = 2,598
+F = 413
+Q = 2
+
+Validation distribution:
+
+N = 9,601
+S = 208
+V = 1,190
+F = 1
+Q = 6
+
+Total training samples:
+39,989
+
+Total validation samples:
+11,006
+
+Important data constraints:
+
+1. The dataset is highly imbalanced.
+
+2. F training samples are heavily concentrated in record 208.
+Approximately 90% of the training F examples originate from this
+single record.
+
+3. S examples are concentrated in a limited number of records.
+
+4. Q has only two training examples.
+
+5. Validation F has only one sample.
+
+6. Validation Q has only six samples.
+
+These constraints limit the ability to learn robust class-specific
+patterns, especially for F and Q.
+
+Augmentation cannot create new independent patient information.
+
+Adding noise or baseline variation to a beat does not create a new
+patient, recording environment or independent arrhythmia morphology.
+
+
+======================================================================
+4. ENGINEERING ACTIONS & LEAKAGE SAFEGUARDS
+======================================================================
+
+The existing dataset pipeline and ResNet1D architecture were reused.
+
+No architecture modifications were introduced.
+
+Engineering actions:
+
+1. Extended class-weight computation to support both inverse and
+   square-root inverse-frequency strategies.
+
+2. Restored the original E0 inverse-frequency weighting formula
+   for E2.
+
+3. Implemented an augmentation function in src/train.py.
+
+4. Applied Gaussian noise to selected S and F training beats.
+
+5. Applied mild sinusoidal baseline wander to the same selected beats.
+
+6. Applied augmentation with a 50% per-beat probability.
+
+7. Integrated augmentation into train_one_epoch().
+
+8. Kept validation() unchanged.
+
+9. Saved E2 to a separate checkpoint:
+
+models/checkpoints/best_resnet1d_inverse_augmented.pt
+
+10. Preserved E1 checkpoint separately:
+
+models/checkpoints/best_resnet1d_sqrt_weighted.pt
+
+Leakage safeguards:
+
+- Augmentation was applied only through the training loop.
+- Validation data was not augmented.
+- DS2 was not used for model selection.
+- Original processed datasets were not modified.
+- Patient-disjoint data splitting was preserved.
+- E1 checkpoint was not overwritten.
+
+Syntax verification:
+PASSED.
+
+Augmentation unit checks:
+PASSED.
+
+Verified that N, V and Q remained unchanged when augmentation
+probability was set to 1.0.
+
+Verified that S and F changed under the same test condition.
+
+Note:
+
+The unit checks verified class selection and tensor shape, but did
+not independently establish clinical validity of the augmented
+waveforms.
+
+
+======================================================================
+5. QUANTITATIVE RESULTS & ERROR ANALYSIS (VALIDATION SET)
+======================================================================
+
+Training summary:
+
+Epoch 1:
+Train Loss = 0.6220
+Validation Loss = 2.0151
+Accuracy = 59.25%
+Macro-F1 = 0.2300
+
+Epoch 2:
+Train Loss = 0.3728
+Validation Loss = 1.7331
+Accuracy = 71.45%
+Macro-F1 = 0.2523
+
+Epoch 3:
+Train Loss = 0.3641
+Validation Loss = 1.9319
+Accuracy = 69.57%
+Macro-F1 = 0.2457
+
+Epoch 4:
+Train Loss = 0.3293
+Validation Loss = 1.3812
+Accuracy = 51.04%
+Macro-F1 = 0.2134
+
+Epoch 5:
+Train Loss = 0.2615
+Validation Loss = 1.4267
+Accuracy = 68.73%
+Macro-F1 = 0.2471
+
+Epoch 6:
+Train Loss = 0.2641
+Validation Loss = 1.2590
+Accuracy = 78.09%
+Macro-F1 = 0.2809
+
+Epoch 7:
+Train Loss = 0.1920
+Validation Loss = 1.5688
+Accuracy = 74.36%
+Macro-F1 = 0.2703
+
+Epoch 8:
+Train Loss = 0.2215
+Validation Loss = 1.6015
+Accuracy = 60.05%
+Macro-F1 = 0.2232
+
+Epoch 9:
+Train Loss = 0.1933
+Validation Loss = 2.1186
+Accuracy = 49.69%
+Macro-F1 = 0.2238
+
+Epoch 10:
+Train Loss = 0.1971
+Validation Loss = 1.6437
+Accuracy = 61.92%
+Macro-F1 = 0.2687
+
+Epoch 11:
+Train Loss = 0.1558
+Validation Loss = 1.7169
+Accuracy = 75.79%
+Macro-F1 = 0.2742
+
+Epoch 12:
+Train Loss = 0.1635
+Validation Loss = 1.9323
+Accuracy = 53.22%
+Macro-F1 = 0.2311
+
+Epoch 13:
+Train Loss = 0.1447
+Validation Loss = 1.5787
+Accuracy = 52.03%
+Macro-F1 = 0.2307
+
+Early stopping triggered after epoch 13.
+
+Best checkpoint:
+Epoch 6.
+
+Best validation Macro-F1:
+0.28085109895253507.
+
+Detailed classification report:
+
+Class N:
+Precision = 0.968427
+Recall = 0.779502
+F1 = 0.863754
+Support = 9601
+
+Class S:
+Precision = 0.000000
+Recall = 0.000000
+F1 = 0.000000
+Support = 208
+
+Class V:
+Precision = 0.380349
+Recall = 0.933613
+F1 = 0.540501
+Support = 1190
+
+Class F:
+Precision = 0.000000
+Recall = 0.000000
+F1 = 0.000000
+Support = 1
+
+Class Q:
+Precision = 0.000000
+Recall = 0.000000
+F1 = 0.000000
+Support = 6
+
+Overall accuracy:
+0.780938.
+
+Macro precision:
+0.269755.
+
+Macro recall:
+0.342623.
+
+Macro F1:
+0.280851.
+
+Weighted precision:
+0.885924.
+
+Weighted recall:
+0.780938.
+
+Weighted F1:
+0.811930.
+
+
+CONFUSION MATRIX
+
+Rows = Actual class.
+Columns = Predicted class.
+
+Class order: N, S, V, F, Q.
+
+                  Predicted
+Actual          N      S      V      F      Q
+
+N              7484    16   1764    337      0
+S               163     0     44      1      0
+V                76     1   1111      2      0
+F                 1     0      0      0      0
+Q                 4     0      2      0      0
+
+
+ACTUAL CLASS DISTRIBUTION
+
+N = 9601
+S = 208
+V = 1190
+F = 1
+Q = 6
+
+
+PREDICTED CLASS DISTRIBUTION
+
+N = 7728
+S = 17
+V = 2921
+F = 340
+Q = 0
+
+
+ERROR ANALYSIS
+
+1. N CLASS
+
+The model correctly classified 7,484 out of 9,601 N beats.
+
+Recall = 0.779502.
+
+The model misclassified 1,764 N beats as V and 337 as F.
+
+2. S CLASS
+
+The model failed to correctly classify any of the 208 S validation
+samples.
+
+Only 17 samples were predicted as S, and none were correct.
+
+The augmentation configuration did not solve S recognition.
+
+3. V CLASS
+
+The model correctly classified 1,111 out of 1,190 V beats.
+
+Recall = 0.933613.
+
+However, V precision was only 0.380349.
+
+The model predicted V 2,921 times, substantially more than the
+1,190 actual V samples.
+
+This indicates excessive V predictions and a high false-positive
+burden.
+
+4. F CLASS
+
+There was only one actual F validation sample.
+
+It was classified as N.
+
+The model predicted F 340 times, but none of those predictions
+were correct.
+
+5. Q CLASS
+
+The model did not predict Q at all.
+
+All six actual Q samples were misclassified as N or V.
+
+
+OBSERVATIONS
+
+- V recall increased substantially.
+- V precision declined.
+- N recall declined compared with E1.
+- S remained unrecognized.
+- F remained unrecognized.
+- Q remained unrecognized.
+- The model developed a strong tendency to predict V.
+- The model also produced 340 false-positive F predictions.
+
+INTERPRETATION
+
+The selected augmentation configuration changed the prediction
+distribution but did not improve balanced five-class performance.
+
+The increase in V recall should not be interpreted as evidence of
+better overall V discrimination because the number of V predictions
+increased substantially.
+
+The experiment does not establish that augmentation itself is
+universally harmful. It establishes that this specific augmentation
+configuration did not improve validation Macro-F1.
+
+
+======================================================================
+6. OUTCOME, CLINICAL SIGNIFICANCE & NEXT STEP DECISION
+======================================================================
+
+EXPERIMENT COMPARISON
+
+E0:
+Original inverse-frequency weights.
+No augmentation.
+Validation Macro-F1 = 0.2985.
+
+E1:
+Square-root inverse-frequency weights.
+No augmentation.
+Validation Macro-F1 = 0.337646.
+
+E2:
+Original inverse-frequency weights.
+Controlled S/F augmentation.
+Validation Macro-F1 = 0.280851.
+
+E2 versus E0:
+
+Absolute Macro-F1 change:
+-0.017649.
+
+E2 versus E1:
+
+Absolute Macro-F1 change:
+-0.056795.
+
+FINAL EXPERIMENT DECISION
+
+The E2 hypothesis was not supported.
+
+E2 should not replace E1 as the preferred validation model.
+
+E1 remains the strongest experiment so far according to validation
+Macro-F1.
+
+Clinical and research limitations:
+
+- The model still fails to recognize S, F and Q reliably.
+- V false-positive behaviour requires attention.
+- Validation F and Q supports are extremely small.
+- The results are experimental and are not evidence of clinical
+  readiness.
+- DS2 has not been evaluated in E2.
+
+NEXT STEP: E3
+
+E3 will combine:
+
+1. Square-root inverse-frequency weighting.
+2. The same controlled augmentation configuration.
+3. The same architecture.
+4. The same patient-disjoint training and validation splits.
+5. The same optimizer and training configuration.
+6. The same early-stopping criterion.
+
+This will help assess whether augmentation behaves differently
+when combined with less aggressive class weighting.
+
+No additional augmentation transformations will be introduced
+during E3.
+
+DS2 will remain untouched until the final model-selection process
+is complete.
+
+
+======================================================================
+7. INTERVIEWER & RESEARCH PANEL DEFENSE (Q&A)
+======================================================================
+
+Q1. Why did you introduce ECG augmentation?
+
+Answer:
+
+The training dataset was highly imbalanced, especially for S and F.
+I investigated whether controlled signal perturbations could
+improve minority-class generalization without changing the original
+dataset or introducing synthetic permanent copies.
+
+I used Gaussian noise and mild baseline wander, applied only to
+selected S and F training beats.
+
+The results did not support the initial hypothesis because
+validation Macro-F1 declined from the original baseline.
+
+Q2. Your V recall reached approximately 93%. Why did you reject
+the experiment?
+
+Answer:
+
+Recall alone is not sufficient for evaluating a classifier.
+
+Although V recall increased to 93.36%, V precision declined to
+38.03%.
+
+The model predicted 2,921 V samples when only 1,190 were actually
+present.
+
+This indicates a substantial false-positive problem.
+
+Because the project's primary objective is balanced five-class
+classification, I prioritized Macro-F1 rather than selecting the
+model based on one class's recall.
+
+Q3. Does augmentation solve class imbalance?
+
+Answer:
+
+No. Augmentation creates variations of existing training samples,
+but it does not create new independent patient information.
+
+Its usefulness depends on whether the transformations preserve
+the meaningful morphology and introduce realistic variability.
+
+In this experiment, the selected augmentation configuration
+did not improve balanced validation performance.
+
+That is why I retained the experiment as a documented negative
+result rather than presenting it as a successful improvement.
+
+
+END OF E2 EXPERIMENT REPORT
+======================================================================
