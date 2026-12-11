@@ -23,7 +23,9 @@ CONFIG_PATH = PROJECT_ROOT / "configs" / "config.yaml"
 DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
 CHECKPOINT_DIR = PROJECT_ROOT / "models" / "checkpoints"
-CHECKPOINT_PATH = CHECKPOINT_DIR / "best_resnet1d.pt"
+CHECKPOINT_PATH = (
+    CHECKPOINT_DIR / "best_resnet1d_sqrt_weighted.pt"
+)
 
 
 # CONFIGURATION

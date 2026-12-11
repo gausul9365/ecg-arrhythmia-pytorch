@@ -6,14 +6,13 @@ import torch.nn.functional as F
 
 def compute_class_weights(labels, num_classes=5):
     """
-    Calculate inverse-frequency class weights.
-
-    IMPORTANT:
-    Pass training labels only.
-    Do not pass validation or test labels.
+    Calculate normalized square-root inverse-frequency
+    class weights using training labels only.
     """
 
-    labels = torch.as_tensor(labels, dtype=torch.long).flatten()
+    labels = torch.as_tensor(
+        labels, dtype=torch.long
+    ).flatten()
 
     if labels.numel() == 0:
         raise ValueError("Labels cannot be empty.")
@@ -21,27 +20,21 @@ def compute_class_weights(labels, num_classes=5):
     if torch.any(labels < 0) or torch.any(labels >= num_classes):
         raise ValueError("Labels contain invalid class indices.")
 
-    # Count samples belonging to each class
     class_counts = torch.bincount(
-        labels,
-        minlength=num_classes
+        labels, minlength=num_classes
     ).float()
 
-    # Every class must have at least one training sample
     if torch.any(class_counts == 0):
         raise ValueError(
-            "At least one class has zero training samples. "
-            "Cannot calculate inverse-frequency weights."
+            "At least one class has zero training samples."
         )
 
-    total_samples = class_counts.sum()
+    weights = 1.0 / torch.sqrt(class_counts)
 
-    # Inverse-frequency formula
-    class_weights = total_samples / (
-        num_classes * class_counts
-    )
+    # Normalize weights so their mean is 1.
+    weights = weights / weights.mean()
 
-    return class_weights
+    return weights
 
 
 class FocalLoss(nn.Module):
