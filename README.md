@@ -184,6 +184,8 @@ The selected E1 model was evaluated on DS2.
 
 **Important interpretation:** Although overall accuracy is high, performance across the five classes is highly imbalanced. S, F and Q remain major weaknesses. Accuracy alone does not represent reliable arrhythmia classification.
 
+
+
 ## 8. Probability Calibration
 
 Temperature Scaling was applied to the selected E1 model.
@@ -218,6 +220,22 @@ The generated heatmap contains 360 importance values corresponding to the input 
 Grad-CAM visualizations are overlaid on the ECG waveform to show which temporal regions influence a model prediction.
 
 These visualizations are exploratory explanations, not proof of clinical relevance or model correctness.
+
+
+### API Inference Performance
+
+Local CPU benchmark (100 sequential HTTP requests):
+
+| Metric | Latency |
+|---|---:|
+| Average | 10.19 ms |
+| Median | 8.77 ms |
+| P95 | 14.63 ms |
+| Minimum | 7.37 ms |
+| Maximum | 111.29 ms |
+
+Environment: Local Windows machine, CPU inference.
+This is a single-client benchmark, not a production load test.
 
 ## 10. Project Structure
 
