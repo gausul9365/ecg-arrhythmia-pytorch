@@ -231,6 +231,23 @@ if signal is not None:
             probabilities = result["calibrated_probabilities"]
             gradcam = np.asarray(result["gradcam"])
 
+            if gradcam.shape != (360,):
+                raise ValueError("Invalid Grad-CAM shape.")
+
+            if np.any(gradcam < 0) or np.any(gradcam > 1):
+                raise ValueError("Grad-CAM values must be between 0 and 1.")
+
+            probability_values = np.array(
+                list(probabilities.values()),
+                dtype=np.float64,
+            )
+
+            if not np.isfinite(probability_values).all():
+                raise ValueError("Invalid probability values.")
+
+            if not np.isclose(probability_values.sum(), 1.0, atol=1e-5):
+                raise ValueError("Class probabilities do not sum to 1.")
+            
             if len(gradcam) != 360:
                 raise ValueError(
                     "Invalid Grad-CAM output length."

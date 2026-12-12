@@ -21,14 +21,14 @@ CHECKPOINT_PATH = (
     PROJECT_ROOT
     / "models"
     / "checkpoints"
-    / "best_resnet1d_weighted_ce.pt"
+    / "best_resnet1d_sqrt_weighted.pt"
 )
 
 TEMPERATURE_PATH = (
     PROJECT_ROOT
     / "models"
     / "checkpoints"
-    / "temperature.pt"
+    / "temperature_e1.pt"
 )
 
 DEVICE = torch.device("cpu")

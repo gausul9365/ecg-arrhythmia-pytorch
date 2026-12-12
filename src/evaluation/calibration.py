@@ -12,9 +12,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.models.resnet1d import ResNet1D
 
 
-# --------------------------------------------------
 # 1. Project paths
-# --------------------------------------------------
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -37,9 +35,7 @@ TEMPERATURE_PATH = (
 RELIABILITY_PATH = PROJECT_ROOT / "reliability_diagram.png"
 
 
-# --------------------------------------------------
 # 2. Temperature Scaler
-# --------------------------------------------------
 
 class TemperatureScaler(nn.Module):
 
@@ -52,9 +48,7 @@ class TemperatureScaler(nn.Module):
         return logits / self.temperature
 
 
-# --------------------------------------------------
 # 3. Load DS2 test data
-# --------------------------------------------------
 
 def load_test_data():
 
@@ -81,9 +75,7 @@ def load_test_data():
     return loader
 
 
-# --------------------------------------------------
 # 4. Collect test logits
-# --------------------------------------------------
 
 def collect_test_logits(model, loader, device):
 
@@ -109,9 +101,7 @@ def collect_test_logits(model, loader, device):
     return logits, labels
 
 
-# --------------------------------------------------
 # 5. Expected Calibration Error (ECE)
-# --------------------------------------------------
 
 def calculate_ece(probabilities, labels, num_bins=15):
 
@@ -164,9 +154,7 @@ def calculate_ece(probabilities, labels, num_bins=15):
     return ece.item()
 
 
-# --------------------------------------------------
 # 6. Multiclass Brier Score
-# --------------------------------------------------
 
 def calculate_brier_score(probabilities, labels):
 
@@ -187,9 +175,7 @@ def calculate_brier_score(probabilities, labels):
     return brier_score.item()
 
 
-# --------------------------------------------------
 # 7. Reliability Diagram
-# --------------------------------------------------
 
 def plot_reliability_diagram(
     probabilities_before,
@@ -280,9 +266,7 @@ def plot_reliability_diagram(
     print(f"Reliability diagram saved: {RELIABILITY_PATH}")
 
 
-# --------------------------------------------------
 # 8. Main execution
-# --------------------------------------------------
 
 def main():
 

@@ -10,9 +10,7 @@ import matplotlib.pyplot as plt
 from src.models.resnet1d import ResNet1D
 
 
-# --------------------------------------------------
 # 1. Project paths and class names
-# --------------------------------------------------
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -22,10 +20,10 @@ CHECKPOINT_PATH = (
     PROJECT_ROOT
     / "models"
     / "checkpoints"
-    / "best_resnet1d_weighted_ce.pt"
+    / "best_resnet1d_sqrt_weighted.pt"
 )
 
-OUTPUT_DIR = PROJECT_ROOT / "gradcam_outputs"
+OUTPUT_DIR = PROJECT_ROOT / "gradcam_outputs_e1"
 
 CLASS_NAMES = {
     0: "N - Normal",
@@ -36,9 +34,7 @@ CLASS_NAMES = {
 }
 
 
-# --------------------------------------------------
 # 2. Grad-CAM implementation
-# --------------------------------------------------
 
 class GradCAM1D:
 
@@ -47,17 +43,9 @@ class GradCAM1D:
         self.model = model
         self.activations = None
 
-        # Automatically identify the final Conv1d layer.
-        conv_layers = [
-            module
-            for module in model.modules()
-            if isinstance(module, nn.Conv1d)
-        ]
-
-        if not conv_layers:
-            raise RuntimeError("No Conv1d layer found in model.")
-
-        self.target_layer = conv_layers[-1]
+        # Explicitly target the final convolution
+        # in the main branch of the last residual block.
+        self.target_layer = model.stage4.conv2
 
         self.hook = self.target_layer.register_forward_hook(
             self._forward_hook
@@ -147,9 +135,7 @@ class GradCAM1D:
         self.hook.remove()
 
 
-# --------------------------------------------------
 # 3. Plot ECG with Grad-CAM overlay
-# --------------------------------------------------
 
 def plot_gradcam(signal, heatmap, true_label, predicted_label, index):
 
@@ -213,9 +199,7 @@ def plot_gradcam(signal, heatmap, true_label, predicted_label, index):
     print(f"Saved: {save_path}")
 
 
-# --------------------------------------------------
 # 4. Main execution
-# --------------------------------------------------
 
 def main():
 

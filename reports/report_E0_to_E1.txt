@@ -1,0 +1,241 @@
+E0 TO E1 — EVALUATION PIPELINE CHANGES
+
+PROJECT: ECG Arrhythmia Classifier
+PURPOSE: Explain the transition from the original E0 evaluation pipeline to the final E1 evaluation pipeline.
+
+\============================================================
+
+1. WHY DID WE PRESERVE THE OLD METRICS.PY?
+   \============================================================
+
+Our original file:
+
+src/evaluation/metrics.py
+
+was written for the E0 Weighted CE model.
+
+PROOF FROM THE ORIGINAL CODE:
+
+CHECKPOINT_PATH = (
+PROJECT_ROOT
+/ "models"
+/ "checkpoints"
+/ "best_resnet1d_weighted_ce.pt"
+)
+
+This explicitly loads the E0 checkpoint.
+
+The original predict() function calculates:
+
+probabilities = torch.softmax(logits, dim=1)
+predictions = torch.argmax(logits, dim=1)
+
+The evaluate() function reports:
+
+- Accuracy
+- Macro-F1
+- Per-class Precision
+- Per-class Recall
+- Per-class F1
+- PR-AUC
+- Confusion Matrix
+- Classification Report
+
+It does not calculate NLL, ECE or Brier Score.
+
+IMPORTANT CLARIFICATION:
+
+E0's classification evaluation used metrics.py.
+
+However, E0 calibration was evaluated separately through the original calibration.py, which calculated NLL, ECE and Brier Score using the E0 checkpoint and its temperature.
+
+Therefore, it would be incorrect to say that E0 was never evaluated using calibration metrics.
+
+Our original file:
+
+src/evaluation/calibration.py
+
+was also configured for E0.
+
+PROOF FROM THE ORIGINAL CODE:
+
+CHECKPOINT_PATH = (
+PROJECT_ROOT
+/ "models"
+/ "checkpoints"
+/ "best_resnet1d_weighted_ce.pt"
+)
+
+TEMPERATURE_PATH = (
+PROJECT_ROOT
+/ "models"
+/ "checkpoints"
+/ "temperature.pt"
+)
+
+TEST_PATH = PROJECT_ROOT / "data" / "processed" / "test.npz"
+
+This means the original calibration script:
+
+- Loaded the E0 checkpoint.
+- Loaded the E0 temperature.
+- Loaded DS2 test data.
+- Calculated NLL, ECE and Brier Score.
+- Generated a reliability diagram.
+
+It was designed for the original E0 evaluation, not for fitting a fresh temperature for E1.
+
+We must not reuse the E0 temperature for E1 because E1 is a different trained model.
+
+We selected E1 because it achieved the highest validation Macro-F1 among our four controlled experiments.
+
+E1 configuration:
+
+- Square-root class weighting.
+- No augmentation.
+- Best validation Macro-F1: 0.337646.
+
+Instead of modifying the historical evaluation scripts, we created two separate files.
+
+A. NEW FILE: calibrate_e1.py
+
+Purpose:
+Fit a fresh temperature for E1 using validation data only.
+
+Evidence from the implementation:
+
+VAL_PATH = PROJECT_ROOT / "data" / "processed" / "val.npz"
+
+CHECKPOINT_PATH = (
+PROJECT_ROOT
+/ "models"
+/ "checkpoints"
+/ "best_resnet1d_sqrt_weighted.pt"
+)
+
+TEMPERATURE_PATH = (
+PROJECT_ROOT
+/ "models"
+/ "checkpoints"
+/ "temperature_e1.pt"
+)
+
+Actual calibration results:
+
+Temperature: 1.409610
+Validation NLL before: 0.474808
+Validation NLL after: 0.443148
+
+The new temperature is saved separately.
+
+B. NEW FILE: evaluate_e1_final.py
+
+Purpose:
+Perform the final evaluation of E1 on the untouched DS2 test set.
+
+It loads:
+
+- E1 checkpoint: best_resnet1d_sqrt_weighted.pt
+- E1 temperature: temperature_e1.pt
+- DS2 dataset: test.npz
+
+It applies temperature scaling:
+
+calibrated_logits = logits / temperature
+
+Then calculates:
+
+CLASSIFICATION METRICS:
+
+- Accuracy
+- Macro-F1
+- Per-class Precision, Recall and F1
+- PR-AUC
+- Confusion Matrix
+- Actual class distribution
+- Predicted class distribution
+
+CALIBRATION METRICS:
+
+- NLL
+- ECE (15 bins)
+- Brier Score
+
+This combines classification and calibration evaluation in one final E1 evaluation pipeline.
+
+We wanted experimental reproducibility.
+
+If we had overwritten metrics.py and calibration.py:
+
+- Historical E0 evaluation logic could be lost.
+- It would become harder to reproduce previous results.
+- E0 and E1 configurations could become mixed.
+- We could accidentally load the wrong checkpoint or temperature.
+
+By creating separate files:
+
+E0:
+
+- metrics.py
+- calibration.py
+- best_resnet1d_weighted_ce.pt
+- temperature.pt
+
+E1:
+
+- calibrate_e1.py
+- evaluate_e1_final.py
+- best_resnet1d_sqrt_weighted.pt
+- temperature_e1.pt
+
+We preserve the original implementation and keep E1 evaluation independent.
+
+PR-AUC and calibration metrics measure different things.
+
+PR-AUC:
+Measures how well the model ranks positive examples against negative examples for each class.
+
+NLL:
+Measures the quality of predicted probabilities against the actual labels.
+
+ECE:
+Measures the gap between model confidence and observed accuracy across confidence bins.
+
+Brier Score:
+Measures the squared error between predicted probabilities and one-hot true labels.
+
+A model can have reasonable PR-AUC but poorly calibrated probabilities.
+
+Temperature scaling improves probability calibration. It does not change the predicted class for a sample when the temperature is positive.
+
+src/
+evaluation/
+metrics.py                 (Historical E0 classification evaluator)
+calibration.py             (Historical E0 calibration evaluator)
+calibrate_e1.py            (New E1 validation calibration)
+evaluate_e1_final.py       (New E1 final DS2 evaluator)
+
+models/
+checkpoints/
+best_resnet1d_weighted_ce.pt
+temperature.pt
+best_resnet1d_sqrt_weighted.pt
+temperature_e1.pt
+
+We did not replace the original E0 evaluation pipeline.
+
+We preserved it for historical reproducibility.
+
+We created a separate E1 calibration and evaluation pipeline because E1 has its own checkpoint and must have its own temperature.
+
+The E1 temperature was fitted using validation data, not DS2.
+
+The next step is to execute evaluate_e1_final.py exactly once to obtain the final held-out DS2 results.
+
+The purpose is not to tune E1 further. It is to measure how well our selected model generalizes to unseen patients.
+
+END OF REPORT
+
+Why didn't you just modify the old metrics file?
+
+I kept the E0 evaluation pipeline unchanged for reproducibility. E1 was a separately selected model with its own calibration parameter, so I created an independent evaluation pipeline. This prevents checkpoint and temperature mixing and makes the experimental results easier to reproduce.

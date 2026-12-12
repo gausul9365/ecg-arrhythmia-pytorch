@@ -1,0 +1,633 @@
+
+ECG ARRHYTHMIA CLASSIFIER
+EXPERIMENT E3 — SQUARE-ROOT WEIGHTS WITH CONTROLLED AUGMENTATION
+
+======================================================================
+1. EXECUTIVE SUMMARY & RESEARCH CONTEXT
+======================================================================
+
+Experiment ID: E3
+Project: Patient-Aware ECG Arrhythmia Classifier
+Dataset: MIT-BIH Arrhythmia Database
+Architecture: Custom 1D ResNet
+Framework: PyTorch
+Hardware: Google Colab Tesla T4 GPU
+
+Training split: DS1 training subset
+Validation split: DS1 validation subset
+Held-out test split: DS2 (NOT EVALUATED)
+
+OBJECTIVE:
+
+Investigate whether controlled ECG augmentation performs better
+when combined with square-root inverse-frequency class weighting.
+
+E3 combines:
+
+1. Square-root inverse-frequency class weighting.
+2. Gaussian noise augmentation.
+3. Mild baseline wander augmentation.
+4. Training-only augmentation.
+5. Validation-based model selection using Macro-F1.
+
+FINAL RESULTS:
+
+Best epoch: 4
+
+Best validation Macro-F1:
+0.3258443070794407
+
+Validation accuracy:
+0.874069
+
+Macro precision:
+0.309858
+
+Macro recall:
+0.354315
+
+Weighted F1:
+0.885365
+
+COMPARISON:
+
+E0 Macro-F1: 0.2985
+E1 Macro-F1: 0.337646
+E2 Macro-F1: 0.280851
+E3 Macro-F1: 0.325844
+
+E3 improved over E0 and E2 but did not outperform E1.
+
+E1 remains the strongest experiment according to validation
+Macro-F1.
+
+
+======================================================================
+2. HYPOTHESIS & EXPERIMENTAL SETUP
+======================================================================
+
+RESEARCH HYPOTHESIS:
+
+Square-root inverse-frequency weighting combined with controlled
+ECG augmentation may improve minority-class generalization while
+maintaining strong N and V classification performance.
+
+EXPERIMENTAL CONFIGURATION:
+
+Architecture:
+Custom ResNet1D.
+
+Input:
+360 samples per heartbeat.
+
+Input tensor:
+(batch_size, 1, 360)
+
+Output:
+Five classes: N, S, V, F, Q.
+
+Optimizer:
+AdamW.
+
+Learning rate:
+0.001.
+
+Batch size:
+128.
+
+Random seed:
+42.
+
+Maximum epochs:
+30.
+
+Learning rate scheduler:
+CosineAnnealingLR.
+
+Gradient clipping:
+1.0.
+
+Early stopping:
+Patience = 7.
+
+Loss:
+Weighted Cross Entropy.
+
+CLASS WEIGHTING:
+
+Square-root inverse-frequency weighting.
+
+N = 0.03210688
+S = 0.22529589
+V = 0.11991474
+F = 0.30075800
+Q = 4.32192469
+
+AUGMENTATION CONFIGURATION:
+
+Gaussian noise standard deviation:
+0.01.
+
+Baseline wander amplitude:
+0.01 to 0.03.
+
+Baseline wander frequency parameter:
+0.1 to 0.6 cycles over the normalized window.
+
+Augmentation probability:
+50% per eligible training beat.
+
+Eligible classes:
+S (class 1)
+F (class 3)
+
+Non-eligible classes:
+N (class 0)
+V (class 2)
+Q (class 4)
+
+Augmentation was performed dynamically during training.
+No permanent augmented dataset copies were created.
+
+
+======================================================================
+3. PROBLEM STATEMENT, BOTTLENECKS & DATA CONSTRAINTS
+======================================================================
+
+TRAINING DISTRIBUTION:
+
+N = 36,240
+S = 736
+V = 2,598
+F = 413
+Q = 2
+
+VALIDATION DISTRIBUTION:
+
+N = 9,601
+S = 208
+V = 1,190
+F = 1
+Q = 6
+
+Total training samples:
+39,989
+
+Total validation samples:
+11,006
+
+DATASET CONSTRAINTS:
+
+1. Severe class imbalance exists.
+
+2. F examples are concentrated heavily in record 208.
+Approximately 90% of training F samples originate from this
+single record.
+
+3. S examples are concentrated in a limited number of records.
+
+4. Q has only two training examples.
+
+5. Validation F has only one example.
+
+6. Validation Q has only six examples.
+
+These constraints limit the ability to learn robust class-specific
+patterns and make F and Q performance estimates highly uncertain.
+
+Augmentation cannot create independent patient diversity.
+
+The experiment therefore investigates controlled signal
+perturbation, not the creation of new independent clinical examples.
+
+
+======================================================================
+4. ENGINEERING ACTIONS & LEAKAGE SAFEGUARDS
+======================================================================
+
+The existing ResNet1D architecture and data pipeline were reused.
+
+No architecture modifications were introduced.
+
+ENGINEERING ACTIONS:
+
+1. Configured square-root inverse-frequency weighting.
+
+2. Reused the E2 augmentation function.
+
+3. Applied Gaussian noise to selected S and F training beats.
+
+4. Applied mild sinusoidal baseline wander.
+
+5. Applied augmentation with 50% probability.
+
+6. Integrated augmentation into train_one_epoch().
+
+7. Kept validation() unchanged.
+
+8. Used a separate E3 checkpoint:
+
+models/checkpoints/best_resnet1d_sqrt_augmented.pt
+
+9. Preserved the E1 and E2 checkpoints separately.
+
+LEAKAGE SAFEGUARDS:
+
+- Augmentation was restricted to the training loop.
+- Validation signals were not augmented.
+- DS2 was not used for model selection.
+- Original processed datasets were not modified.
+- Patient-disjoint splitting was preserved.
+- E1 and E2 checkpoints were not overwritten.
+
+Pre-training verification:
+PASSED.
+
+Augmentation function verification:
+PASSED.
+
+Training-loop syntax verification:
+PASSED.
+
+Weight strategy verification:
+PASSED.
+
+The E3 configuration retained the same optimizer, architecture,
+learning rate, batch size, random seed and training strategy as
+the preceding experiments.
+
+
+======================================================================
+5. QUANTITATIVE RESULTS & ERROR ANALYSIS (VALIDATION SET)
+======================================================================
+
+TRAINING SUMMARY:
+
+Epoch 1:
+Train Loss = 0.3826
+Validation Loss = 1.0689
+Accuracy = 73.18%
+Macro-F1 = 0.2643
+
+Epoch 2:
+Train Loss = 0.2017
+Validation Loss = 1.1870
+Accuracy = 70.96%
+Macro-F1 = 0.2564
+
+Epoch 3:
+Train Loss = 0.1741
+Validation Loss = 1.3410
+Accuracy = 75.17%
+Macro-F1 = 0.2650
+
+Epoch 4:
+Train Loss = 0.1678
+Validation Loss = 0.8579
+Accuracy = 87.41%
+Macro-F1 = 0.3258
+
+Epoch 5:
+Train Loss = 0.1382
+Validation Loss = 0.9071
+Accuracy = 85.83%
+Macro-F1 = 0.3228
+
+Epoch 6:
+Train Loss = 0.1325
+Validation Loss = 1.0639
+Accuracy = 75.45%
+Macro-F1 = 0.3030
+
+Epoch 7:
+Train Loss = 0.1053
+Validation Loss = 1.1280
+Accuracy = 80.88%
+Macro-F1 = 0.2828
+
+Epoch 8:
+Train Loss = 0.1128
+Validation Loss = 0.9398
+Accuracy = 81.80%
+Macro-F1 = 0.2884
+
+Epoch 9:
+Train Loss = 0.1035
+Validation Loss = 1.1375
+Accuracy = 66.61%
+Macro-F1 = 0.2686
+
+Epoch 10:
+Train Loss = 0.0909
+Validation Loss = 0.9739
+Accuracy = 81.23%
+Macro-F1 = 0.2928
+
+Epoch 11:
+Train Loss = 0.0886
+Validation Loss = 1.4373
+Accuracy = 73.02%
+Macro-F1 = 0.2684
+
+Early stopping triggered after epoch 11.
+
+BEST CHECKPOINT:
+
+Epoch = 4
+
+Best validation Macro-F1:
+0.3258443070794407
+
+
+DETAILED CLASSIFICATION REPORT:
+
+Class N:
+Precision = 0.966216
+Recall = 0.893657
+F1 = 0.928521
+Support = 9601
+
+Class S:
+Precision = 0.003922
+Recall = 0.004808
+F1 = 0.004320
+Support = 208
+
+Class V:
+Precision = 0.579153
+Recall = 0.873109
+F1 = 0.696381
+Support = 1190
+
+Class F:
+Precision = 0.000000
+Recall = 0.000000
+F1 = 0.000000
+Support = 1
+
+Class Q:
+Precision = 0.000000
+Recall = 0.000000
+F1 = 0.000000
+Support = 6
+
+Overall accuracy:
+0.874069.
+
+Macro precision:
+0.309858.
+
+Macro recall:
+0.354315.
+
+Macro F1:
+0.325844.
+
+Weighted precision:
+0.905565.
+
+Weighted recall:
+0.874069.
+
+Weighted F1:
+0.885365.
+
+
+CONFUSION MATRIX
+
+Rows = Actual class.
+Columns = Predicted class.
+
+Class order: N, S, V, F, Q.
+
+                  Predicted
+Actual          N      S      V      F      Q
+
+N              8580   241    708     72      0
+S               160     1     47      0      0
+V               133    13   1039      5      0
+F                 1     0      0      0      0
+Q                 6     0      0      0      0
+
+
+ACTUAL CLASS DISTRIBUTION:
+
+N = 9601
+S = 208
+V = 1190
+F = 1
+Q = 6
+
+
+PREDICTED CLASS DISTRIBUTION:
+
+N = 8880
+S = 255
+V = 1794
+F = 77
+Q = 0
+
+
+ERROR ANALYSIS:
+
+1. N CLASS
+
+Correct predictions:
+8,580 out of 9,601.
+
+Recall:
+0.893657.
+
+The model misclassified 241 N samples as S, 708 as V and 72
+as F.
+
+N remained the strongest class.
+
+2. S CLASS
+
+Correct predictions:
+1 out of 208.
+
+Recall:
+0.004808.
+
+The model predicted S 255 times, but only one prediction was correct.
+
+S classification remains extremely poor.
+
+3. V CLASS
+
+Correct predictions:
+1,039 out of 1,190.
+
+Recall:
+0.873109.
+
+Precision:
+0.579153.
+
+The model predicted V 1,794 times.
+
+The difference between predicted and actual V counts indicates
+a substantial false-positive burden.
+
+4. F CLASS
+
+Actual validation support:
+1.
+
+Correct predictions:
+0.
+
+The model predicted F 77 times, with no correct F predictions.
+
+5. Q CLASS
+
+Actual validation support:
+6.
+
+Correct predictions:
+0.
+
+The model did not predict Q at all.
+
+
+OBSERVATIONS:
+
+- N F1 remained high.
+- V recall reached approximately 87.31%.
+- V precision remained substantially lower than its recall.
+- S performance remained extremely weak.
+- F and Q were not recognized.
+- The model predicted F 77 times without a correct prediction.
+- No Q predictions were produced.
+
+
+======================================================================
+6. OUTCOME, CLINICAL SIGNIFICANCE & NEXT STEP DECISION
+======================================================================
+
+EXPERIMENT COMPARISON:
+
+E0:
+Original inverse-frequency weights.
+No augmentation.
+Macro-F1 = 0.2985.
+
+E1:
+Square-root inverse-frequency weights.
+No augmentation.
+Macro-F1 = 0.337646.
+
+E2:
+Original inverse-frequency weights.
+Controlled augmentation.
+Macro-F1 = 0.280851.
+
+E3:
+Square-root inverse-frequency weights.
+Controlled augmentation.
+Macro-F1 = 0.325844.
+
+E3 VERSUS E2:
+
+Absolute Macro-F1 improvement:
+Approximately 0.044993.
+
+E3 VERSUS E0:
+
+Absolute Macro-F1 improvement:
+Approximately 0.027344.
+
+E3 VERSUS E1:
+
+Absolute Macro-F1 difference:
+Approximately -0.011802.
+
+FINAL DECISION:
+
+E1 remains the provisional selected model.
+
+E3 did not outperform E1 and therefore will not replace it.
+
+The results suggest that square-root weighting performed better
+than original inverse-frequency weighting in both the
+non-augmented and augmented comparisons.
+
+The selected augmentation configuration did not outperform
+the corresponding no-augmentation experiments.
+
+This does not establish that every possible ECG augmentation
+method is ineffective.
+
+CLINICAL AND RESEARCH LIMITATIONS:
+
+- S, F and Q recognition remains inadequate.
+- Validation F and Q supports are extremely small.
+- V false-positive behaviour remains a concern.
+- Results do not establish clinical readiness.
+- DS2 has not been evaluated in E3.
+
+NEXT STEP:
+
+Complete the controlled improvement cycle.
+
+Select E1 provisionally using validation Macro-F1.
+
+Preserve all experiment reports, checkpoints and logs.
+
+Then perform the final held-out DS2 evaluation using the selected
+model, without further tuning against DS2.
+
+
+======================================================================
+7. INTERVIEWER & RESEARCH PANEL DEFENSE (Q&A)
+======================================================================
+
+Q1. Why did E3 perform better than E2?
+
+Answer:
+
+Both experiments used the same augmentation configuration.
+The main difference was the class-weighting strategy.
+
+E2 used original inverse-frequency weighting, while E3 used
+square-root inverse-frequency weighting.
+
+E3 achieved a higher validation Macro-F1, suggesting that the
+square-root weighting strategy was more effective in this
+experimental setting.
+
+Q2. Why did you select E1 instead of E3?
+
+Answer:
+
+E1 achieved a validation Macro-F1 of 0.337646, while E3 achieved
+0.325844.
+
+Since the primary objective was balanced five-class classification,
+I selected the experiment with the higher validation Macro-F1.
+
+E3 showed that adding the tested augmentation configuration did
+not improve the corresponding square-root-weighted baseline.
+
+Q3. Does a high V recall mean the model is reliable at detecting
+V arrhythmia?
+
+Answer:
+
+Not by itself.
+
+E3 achieved V recall of 87.31%, but V precision was only 57.92%.
+
+The model predicted V 1,794 times when the actual V support
+was 1,190.
+
+Therefore, false positives remain a concern.
+
+I evaluated precision, recall, F1 and the confusion matrix
+together instead of relying on recall alone.
+
+
+END OF E3 EXPERIMENT REPORT
+======================================================================

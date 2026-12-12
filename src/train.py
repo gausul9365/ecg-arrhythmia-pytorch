@@ -793,9 +793,7 @@ if __name__ == "__main__":
 
 
 
-# # ====================================
 # # ECG BASELINE CNN TRAINING
-# # ====================================
 
 
 
@@ -824,6 +822,4 @@ if __name__ == "__main__":
 # # Train Loss: 0.2200 | Train Accuracy: 94.65%
 # # Validation Loss: 0.5090 | Validation Accuracy: 82.00%
 
-# # ====================================
 # # BASELINE TRAINING COMPLETED
-# # ====================================
