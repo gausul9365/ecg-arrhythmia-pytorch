@@ -106,6 +106,36 @@ The project uses a custom **1D ResNet** architecture.
 - Gradient clipping (1.0).
 - Early stopping based on validation Macro-F1.
 
+## Model Interpretability and Calibration
+
+### E1 Reliability Diagram
+
+The reliability diagram compares confidence calibration before and
+after temperature scaling on the validation dataset.
+
+Temperature scaling reduced validation NLL from 0.474808 to 0.443148.
+However, calibration improvement is not uniform across all confidence bins.
+
+![E1 Validation Reliability Diagram](docs/images/reliability_diagram_e1.png)
+
+### Grad-CAM Visualizations
+
+The following examples show Grad-CAM explanations for held-out DS2 beats.
+These examples were misclassified by the model and are included to
+illustrate model behaviour, not successful clinical detection.
+
+**V beat — Actual: V, Predicted: N**
+
+![V beat Grad-CAM](docs/images/gradcam_v.png)
+
+**S beat — Actual: S, Predicted: N**
+
+![S beat Grad-CAM](docs/images/gradcam_s.png)
+
+**S beat — Actual: S, Predicted: N**
+
+![S beat Grad-CAM](docs/images/gradcam_s_2.png)
+
 ## 6. Controlled Model Experiments
 
 Four controlled experiments were conducted to investigate class-weighting strategies and ECG augmentation.

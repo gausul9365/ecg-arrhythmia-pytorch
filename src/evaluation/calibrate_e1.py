@@ -1,4 +1,4 @@
-
+import matplotlib.pyplot as plt
 from pathlib import Path
 
 import numpy as np
@@ -131,6 +131,80 @@ def fit_temperature(logits, labels):
     return scaler
 
 
+def plot_reliability_diagram(logits, labels, temperature, save_path):
+
+    # Probabilities before calibration
+    probs_before = torch.softmax(logits, dim=1)
+
+    # Probabilities after calibration
+    probs_after = torch.softmax(logits / temperature, dim=1)
+
+    def calculate_bins(probs, labels, n_bins=15):
+
+        confidences, predictions = torch.max(probs, dim=1)
+        accuracies = predictions.eq(labels)
+
+        bin_edges = torch.linspace(
+            0, 1, n_bins + 1, device=probs.device
+        )
+
+        bin_confidence = []
+        bin_accuracy = []
+
+        for i in range(n_bins):
+
+            mask = (
+                (confidences > bin_edges[i]) &
+                (confidences <= bin_edges[i + 1])
+            )
+
+            if mask.any():
+                bin_confidence.append(
+                    confidences[mask].mean().item()
+                )
+                bin_accuracy.append(
+                    accuracies[mask].float().mean().item()
+                )
+
+        return bin_confidence, bin_accuracy
+
+    conf_before, acc_before = calculate_bins(probs_before, labels)
+    conf_after, acc_after = calculate_bins(probs_after, labels)
+
+    plt.figure(figsize=(8, 6))
+
+    plt.plot(
+        [0, 1], [0, 1],
+        linestyle="--",
+        label="Perfect calibration"
+    )
+
+    plt.plot(
+        conf_before, acc_before,
+        marker="o",
+        label="Before temperature scaling"
+    )
+
+    plt.plot(
+        conf_after, acc_after,
+        marker="o",
+        label="After temperature scaling"
+    )
+
+    plt.xlabel("Mean confidence")
+    plt.ylabel("Accuracy")
+    plt.title("E1 Validation Reliability Diagram")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=300)
+    plt.close()
+
+    print(f"Reliability diagram saved: {save_path}")
+
+
 # 6. MAIN
 
 def main():
@@ -194,6 +268,20 @@ def main():
         calibrated_logits,
         labels
     ).item()
+
+    RELIABILITY_PATH = (
+    PROJECT_ROOT
+    / "docs"
+    / "images"
+    / "reliability_diagram_e1.png"
+    )
+
+    plot_reliability_diagram(
+    logits,
+    labels,
+    temperature,
+    RELIABILITY_PATH
+    )
 
     # Save E1 temperature separately
     torch.save(
